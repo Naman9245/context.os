@@ -57,3 +57,5 @@ PyMuPDF + Tesseract OCR · Gemini / Groq (free tier)
 The file organiser, assignments with reminders, and Khushi's chat and voice work end
 to end. Next: a weekly progress page, then starting with the laptop - see the
 [plan](docs/PLAN.md). How it is built: [architecture](docs/ARCHITECTURE.md).
+Where it is going: a hands-free, Hinglish-speaking Khushi that runs the laptop by
+voice, in the [assistant plan](docs/ASSISTANT.md).

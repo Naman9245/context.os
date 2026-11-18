@@ -15,6 +15,7 @@ its design, its tests and what "done" means. How the current code works is in
 | Remembering too late | the deadline comes back to mind the night before | reminders 5 and 3 days before, with progress on the steps | done (03) |
 | Not knowing where the time went | busy all week, little done | study timer, weekly chart, an honest summary | phase 04 |
 | Switching between apps | opening YouTube, Spotify, Classroom and notes one by one | ask Khushi by text or voice: "open my OS notes", "play lofi" | done (05, 05b) |
+| Doing everything by hand | scrolling, opening WhatsApp, finding page 12 of a PDF, sorting what friends send | talk to the laptop in Hinglish: Khushi scrolls, opens, plays, drafts messages, and sorts new files into built-in folders | planned: [ASSISTANT.md](ASSISTANT.md) |
 | Finding one answer in the notes | scrolling through ten PDFs for one definition | search inside every file, with the page; questions answered from the notes | phase 06 |
 | Exam preparation | which topics matter, which questions repeat, how much is left | exam countdown, past-paper analysis, a revision plan | phase 07 |
 | It has to run without fuss | starting a server by hand every day | starts with the laptop on Windows and Linux; one-click install | phases 04b, 09 |
@@ -53,6 +54,11 @@ detection are in `bcb3706`. The whole interface follows the design system in
 
 S is a day or two, M about a week, L several weeks of part-time work. These are
 estimates, not promises.
+
+The hands-free assistant track (V0 to V9: Hinglish voice commands, control of
+Chrome and PDFs, an always-available desktop app, sorting photos and videos,
+WhatsApp) is planned in [ASSISTANT.md](ASSISTANT.md). Its section 8 proposes
+V0 to V2 before phase 04; that is decision 7 in section 13.
 
 ```mermaid
 flowchart LR
@@ -219,7 +225,9 @@ fields and routes, and no new runtime dependency was added.
 **Goal.** ContextOS starts with the laptop and behaves the same on Windows and
 Linux, and every push is tested on both.
 
-1. **Start on login**: `contextos autostart on|off|status`.
+1. **Start on login**: `contextos autostart on|off|status`. If the assistant
+   track's V3 ([ASSISTANT.md](ASSISTANT.md)) comes first, its desktop app
+   starts with the laptop instead, and this item is not needed.
    - Linux: writes `~/.config/systemd/user/contextos.service` (`ExecStart` the
      venv's `contextos serve`, `Restart=on-failure`) and runs
      `systemctl --user enable --now contextos`. Started this way, app launches
@@ -371,7 +379,9 @@ tokens never logged.
 
 - **Build** with PyInstaller as a one-folder app containing the backend and
   `frontend/dist`. `frontend.FRONTEND_DIST` must find the bundled UI
-  (`sys._MEIPASS` in a frozen app), and `.env` moves into `DATA_DIR`.
+  (`sys._MEIPASS` in a frozen app), and `.env` moves into `DATA_DIR`. If the
+  desktop app from the assistant track's V3 exists, the installer ships it,
+  with this build as the backend it starts.
 - **Installers**: Inno Setup on Windows (app, optional Tesseract, Start menu
   entry, a start-on-login box from 04b); an AppImage or `.deb` with the systemd
   user unit on Linux.
@@ -390,7 +400,7 @@ tokens never logged.
 | Timetable from a photo or PDF | "what's my next class?" | M | OCR plus rules; feeds the attendance tracker |
 | SGPA and CGPA calculator | working out grades | S | credits can come from syllabus documents |
 | Offline AI through Ollama | no internet, no quota, full privacy | M | a third provider: only `_request` to write; slow on a CPU, so for chat and to-do lists, not bulk sorting |
-| Offline voice (Piper speech, faster-whisper listening) | the mic no longer sends audio to Google | M | CPU models |
+| Offline voice (Piper speech, faster-whisper listening) | the mic no longer sends audio to Google | M | now part of the assistant track ([ASSISTANT.md](ASSISTANT.md), V0 and V3) |
 | Focus mode | distraction while studying | S-M | the extension blocks chosen sites while a timer runs (Chrome's `declarativeNetRequest`) |
 | Real autoplay | "play" opens search results today | M | Spotify Web API (playback control needs Premium) or the YouTube Data API |
 | Duplicates helper | duplicate copies clutter Downloads | S | move reported duplicates into a Duplicates folder, with undo; never delete |
@@ -479,3 +489,5 @@ Every change, however small, meets all of these before it is committed.
    or Gemini (no download, sends passages)?
 5. The first new inbox in phase 08: WhatsApp export, Google Classroom or Gmail?
 6. The first installer in phase 09: Windows or Linux?
+7. The hands-free assistant ([ASSISTANT.md](ASSISTANT.md)): start its V0 to V2
+   before phase 04, or after it? Its own decisions are in its section 11.

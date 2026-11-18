@@ -133,7 +133,7 @@ context.os/
 │   ├── components/              Layout, ChatPanel, Khushi, UpdateBanner, VoiceSettings, ExtensionSettings, ...
 │   └── lib/                     api.ts (fetch wrapper and types), voice.ts, labels.ts
 ├── browser-extension/           Khushi for Chrome: manifest.json, background.js, khushi.js, tests
-├── docs/                        ARCHITECTURE.md (this file), PLAN.md, DESIGN.md
+├── docs/                        ARCHITECTURE.md (this file), PLAN.md, DESIGN.md, ASSISTANT.md
 ├── CLAUDE.md                    working rules for contributors (AGENTS.md points to it)
 └── .env.example                 the common settings, documented
 ```

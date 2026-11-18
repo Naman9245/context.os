@@ -19,6 +19,8 @@ without the LLM; the free-tier quota is saved for real understanding work.
 
 Full plan: [docs/PLAN.md](docs/PLAN.md). How the code fits together:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Keep both in step with the code.
+The hands-free assistant (voice control, desktop app, media sorting, WhatsApp)
+is planned in [docs/ASSISTANT.md](docs/ASSISTANT.md).
 
 ## Where things stand
 
@@ -32,6 +34,7 @@ Full plan: [docs/PLAN.md](docs/PLAN.md). How the code fits together:
 | 05 Khushi chat + local actions | done - rules-first intents (open apps/sites, play, search, what's due, add/finish tasks, find/open files, organise), LLM fallback picks one allowlisted action or answers study questions; chat history; Chat page + floating panel on every page |
 | 05b Voice | done - Khushi reads replies (and their task/file cards) aloud via the browser's speechSynthesis; mic button uses Chrome's SpeechRecognition (en-IN default); voice, speed, language in Settings, stored per browser |
 | 04b, 06-09 Post-v1: always on, notes search and RAG, exam mode, more inboxes, packaging | planned - see docs/PLAN.md |
+| V0-V9 Hands-free assistant: Hinglish voice, Chrome and PDF control, desktop app, media sorting, WhatsApp | planned - see docs/ASSISTANT.md |
 
 ## Commands
 
