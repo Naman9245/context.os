@@ -1,4 +1,4 @@
-// Khushi's tabs: one per site, reused instead of opening a new tab every time.
+// Kubo's tabs: one per site, reused instead of opening a new tab every time.
 // Kept free of globals (Chrome's API is passed in) so it can be tested.
 
 const TWO_PART_SUFFIXES = new Set(['co.in', 'co.uk', 'ac.in', 'edu.in', 'org.in', 'gov.in',
@@ -19,11 +19,11 @@ export function siteOf(url) {
 }
 
 /**
- * Open `url` in Khushi's tab for `site`, or in a new tab that becomes hers.
+ * Open `url` in Kubo's tab for `site`, or in a new tab that becomes Kubo's.
  * A tab is only reused while it is still on that site: if you took it somewhere
  * else, it is yours now and is left alone. Tabs you opened yourself are never used.
  */
-export async function openInKhushiTab(chrome, url, site) {
+export async function openInKuboTab(chrome, url, site) {
   const key = `tab:${site}`
   const saved = (await chrome.storage.session.get(key))[key]
   if (saved !== undefined) {
@@ -45,13 +45,13 @@ export async function openInKhushiTab(chrome, url, site) {
 }
 
 /**
- * Open the first result on Khushi's results page for `site` ("open it").
- * Only her own tab, and only while it is still on that site.
+ * Open the first result on Kubo's results page for `site` ("open it").
+ * Only Kubo's own tab, and only while it is still on that site.
  */
 export async function openFirstResult(chrome, site, { tries = 20, every = 500 } = {}) {
   const key = `tab:${site}`
   const saved = (await chrome.storage.session.get(key))[key]
-  if (saved === undefined) return { ok: false, error: 'no Khushi tab for this site' }
+  if (saved === undefined) return { ok: false, error: 'no Kubo tab for this site' }
   let tab
   let found = null
   // The page may still be loading ("search X and then open the first video"):

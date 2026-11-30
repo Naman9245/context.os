@@ -11,14 +11,13 @@ open things on the laptop (Chrome search, YouTube/Spotify, files).
 It is a **local desktop agent**: the FastAPI backend runs on the student's
 own machine, which is what lets it move files and open the browser.
 
-The assistant is called **Khushi** (she/her). Use that name in the chat UI,
-greetings and notifications. Simple commands ("open Spotify") must work
-without the LLM; the free-tier quota is saved for real understanding work.
-
-**Rename decided on 30 Nov 2026:** Khushi becomes **Kubo**, a TV-headed robot,
-everywhere (chat, greetings, notifications, voice). The code still says Khushi
-until the rename lands. The plan, including the saved `role = "khushi"` chat
-rows, is in [docs/KUBO.md](docs/KUBO.md).
+The assistant is called **Kubo**, a TV-headed robot (renamed from Khushi on
+30 Nov 2026, see [docs/KUBO.md](docs/KUBO.md)). Use that name in the chat UI,
+greetings and notifications. Kubo's pronouns are not decided: write "Kubo" or
+"it". Chat rows saved with role "khushi" are relabelled "kubo" at startup
+(`db._rename_assistant`), and "hey Khushi" still parses. Simple commands
+("open Spotify") must work without the LLM; the free-tier quota is saved for
+real understanding work.
 
 `AGENTS.md` is a symlink to this file. Edit this one.
 
@@ -35,10 +34,10 @@ around Kubo (designed in Figma, not built yet) is in [docs/KUBO.md](docs/KUBO.md
 | 00 Scaffold | done - FastAPI + SQLite tables + `contextos serve`, React shell with page placeholders |
 | 01 LLM layer | done - Gemini + Groq over HTTP, JSON mode with one repair retry, rate limiter, disk cache, quota-aware fallback model |
 | 02 File organiser | done - scan, extract (PyMuPDF / OCR / docx / pptx), rules-then-LLM classify, dry-run plan, move + undo, folder watcher; Organize, Files, Settings pages |
-| 03 Assignments & reminders | done - every assignment gets a task; Khushi asks for missing deadlines and confirms found ones; to-do steps (LLM or rules from the sheet's questions); mark done; desktop reminders N days before (default 5 and 3); Khushi's briefing |
+| 03 Assignments & reminders | done - every assignment gets a task; Kubo asks for missing deadlines and confirms found ones; to-do steps (LLM or rules from the sheet's questions); mark done; desktop reminders N days before (default 5 and 3); Kubo's briefing |
 | 04 Weekly progress (study timer, chart, AI summary) | next - designed in docs/PLAN.md |
-| 05 Khushi chat + local actions | done - rules-first intents (open apps/sites, play, search, what's due, add/finish tasks, find/open files, organise), LLM fallback picks one allowlisted action or answers study questions; chat history; Chat page + floating panel on every page |
-| 05b Voice | done - Khushi reads replies (and their task/file cards) aloud via the browser's speechSynthesis; mic button uses Chrome's SpeechRecognition (en-IN default); voice, speed, language in Settings, stored per browser |
+| 05 Kubo chat + local actions | done - rules-first intents (open apps/sites, play, search, what's due, add/finish tasks, find/open files, organise), LLM fallback picks one allowlisted action or answers study questions; chat history; Chat page + floating panel on every page |
+| 05b Voice | done - Kubo reads replies (and their task/file cards) aloud via the browser's speechSynthesis; mic button uses Chrome's SpeechRecognition (en-IN default); voice, speed, language in Settings, stored per browser |
 | 04b, 06-09 Post-v1: always on, notes search and RAG, exam mode, more inboxes, packaging | planned - see docs/PLAN.md |
 | V0-V9 Hands-free assistant: Hinglish voice, Chrome and PDF control, desktop app, media sorting, WhatsApp | planned - see docs/ASSISTANT.md |
 
@@ -104,27 +103,27 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
 - Reminders only go to `todo` tasks, once per offset in `REMINDER_DAYS`
   (tracked in `Task.reminded_days`, reset when the date changes). A laptop
   that was off sends one catch-up, not every missed reminder.
-- Khushi's briefing (`agent/khushi.py`) is pure rules - it loads with the
+- Kubo's briefing (`agent/kubo.py`) is pure rules - it loads with the
   Dashboard and Assignments pages, so it must never spend LLM quota. To-do
   lists use the LLM only when asked, and fall back to one step per question
   found in the sheet.
 - Any exception from the LLM (not just `LLMError`) must fall back to rules.
 
-## How Khushi's chat works (Phase 05)
+## How Kubo's chat works (Phase 05)
 
 - `agent/intents.py` rules run first: no quota, instant. Patterns keep the
   user's casing (titles like "DBMS mini project") and must all be `re.I` -
   a test enforces it. Add new everyday commands here, not to the LLM prompt.
 - Anything unmatched, or a vague query ("search me *this*"), goes to the LLM
   with the last 10 messages and up to 10 open tasks. It returns `ChatPlan`
-  (reply + at most one action) and `agent/tools.py` runs it. Khushi's text
+  (reply + at most one action) and `agent/tools.py` runs it. Kubo's text
   then describes what the tool *actually* did, not what the model said.
 - On Linux every launch goes through `systemd-run --user` (the desktop
   session), not a child process. A shell started inside the Claude app has
   `NoNewPrivs: 1`; children inherit it and **snap apps (VS Code, Spotify) die
   with "snap-confine ... cannot continue"**. The session also gives apps a
   clean environment (no leaked `CHROME_DESKTOP`). A launch that fails within
-  `SETTLE_SECONDS` raises `LaunchFailed`, and Khushi says so - never "Opened".
+  `SETTLE_SECONDS` raises `LaunchFailed`, and Kubo says so - never "Opened".
 - On Windows, apps are found by their `.exe` names (never a Linux program's):
   on PATH, else in the App Paths registry (`apps._app_path`), which is where
   Chrome and Firefox register - they install outside PATH. Store apps (Windows
@@ -137,10 +136,10 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
 - "Play" opens YouTube results / Spotify search - true autoplay needs the
   Spotify Web API (Premium) or YouTube Data API key (post-v1).
 
-## Khushi for Chrome (browser-extension/)
+## Kubo for Chrome (browser-extension/)
 
 - Opening a link through the OS always makes a new Chrome tab, and Chrome lets
-  no outside program pick a tab. The extension keeps one Khushi tab per site
+  no outside program pick a tab. The extension keeps one Kubo tab per site
   (`siteOf`/`site_of`, kept identical via `site-cases.json`) and reuses it
   while it is still on that site; tabs the user opened are never touched.
 - It holds a WebSocket to `/api/browser/ws`. WebSockets skip the HTTP
@@ -152,9 +151,9 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
 - MV3 workers sleep: server pings every 20 s keep it awake; an alarm
   reconnects every minute.
 - "open it" / "play the first one": `bridge.open_first(site)` asks the extension
-  to read the first result on Khushi's results tab (`firstResult`, runs in the
-  page; waits for the page to load) and open it. Without the extension Khushi
-  says she can't see the page - she must never pretend.
+  to read the first result on Kubo's results tab (`firstResult`, runs in the
+  page; waits for the page to load) and open it. Without the extension Kubo
+  says it can't see the page - it must never pretend.
 
 ## Context and steps (chat)
 
@@ -166,7 +165,7 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
   stops the rest and the reply says what was skipped. After "open YouTube", a
   plain "search X" goes to YouTube (`_inherited`).
 - `_CLAIMS_ACTION`: if the LLM's reply says "Opening/Playing..." without
-  choosing an action, Khushi replies that she can't do it instead.
+  choosing an action, Kubo replies that it can't do it instead.
 
 ## Voice (Phase 05b)
 
@@ -187,7 +186,7 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
   `build` id (hash of dist/index.html) and `UpdateBanner` offers a reload when
   it changes; index.html is served `no-cache`. When the user reports a bug you
   already fixed, check the server log for which `/assets/index-*.js` they ran.
-- Khushi is a she: `pickVoice` prefers en-IN, then female Google voices, and
+- Kubo kept Khushi's voice (still open, docs/KUBO.md): `pickVoice` prefers en-IN, then female Google voices, and
   avoids known male voices. The user can pick any voice in Settings.
 - The embedded browser pane has no voices and blocks the mic: verify voice
   logic by stubbing `speechSynthesis.speak`, not by listening.

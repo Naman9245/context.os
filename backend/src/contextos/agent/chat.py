@@ -1,9 +1,9 @@
-"""Khushi's conversation loop.
+"""Kubo's conversation loop.
 
 1. Rules (agent/intents.py) handle everyday commands instantly, with no quota.
 2. Anything else goes to the LLM, which answers and may pick ONE action from
    the same allowlist the rules use (agent/tools.py).
-3. Without an LLM (or when it is out of quota) she says what she can do.
+3. Without an LLM (or when it is out of quota) Kubo says what it can do.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from contextos.agent.intents import correction_target, parse, split_steps
-from contextos.agent.khushi import NAME, build_briefing, greeting
+from contextos.agent.kubo import NAME, build_briefing, greeting
 from contextos.agent.tools import SUGGESTIONS, Reply, Tools, is_vague
 from contextos.config import Settings
 from contextos.llm import LLMProvider
@@ -39,7 +39,7 @@ HELP = (
 
 
 class ChatPlan(BaseModel):
-    reply: str = Field(description="What Khushi says. 1-3 short, friendly sentences.")
+    reply: str = Field(description="What Kubo says. 1-3 short, friendly sentences.")
     action: Literal["none", "open", "open_result", "play", "search", "list_tasks", "add_task",
                     "complete_task", "find_files", "organize"] = "none"
     target: str | None = Field(
@@ -75,7 +75,7 @@ action "none" and ask what they mean."""
 
 
 def describe(ctx: dict | None) -> str | None:
-    """The last thing Khushi did, in words, so "it" makes sense to the model too."""
+    """The last thing Kubo did, in words, so "it" makes sense to the model too."""
     kind = (ctx or {}).get("kind")
     if kind == "search":
         return (f"searched {ctx.get('where', 'the web')} for “{ctx['query']}” - the results "
@@ -141,7 +141,7 @@ def _run_plan(tools: Tools, plan: ChatPlan, ctx: dict | None) -> Reply | None:
 
 
 # A reply that says something is happening ("Opening the first video now!") when no
-# action was chosen would be a lie: nothing happens. Khushi says so instead.
+# action was chosen would be a lie: nothing happens. Kubo says so instead.
 _CLAIMS_ACTION = re.compile(
     r"^(?:(?:ok(?:ay)?|sure|got it|alright|done|on it)\W+)*(?:i'?m |i am |now )?"
     r"(?:opening|playing|searching|launching|starting|loading|putting on|clicking)\b"
@@ -180,9 +180,9 @@ def _ask_llm(session: Session, llm: LLMProvider, text: str, tools: Tools, now: d
 
 
 def last_context(session: Session) -> dict | None:
-    """What Khushi's most recent reply produced (a search, files, assignments...)."""
+    """What Kubo's most recent reply produced (a search, files, assignments...)."""
     for m in session.exec(select(ChatMessage).order_by(ChatMessage.id.desc()).limit(6)):
-        if m.role == "khushi":
+        if m.role == "kubo":
             p = m.payload or {}
             ctx = p.get("context") or p.get("redo")  # "redo" = before 2026-10-16
             if ctx:
@@ -250,7 +250,7 @@ def _respond_one(session: Session, text: str, tools: Tools, llm: LLMProvider | N
         return tools.redo(ctx, target)
 
     intent = parse(text)
-    # "open it" / "mark it done": "it" is whatever Khushi just showed.
+    # "open it" / "mark it done": "it" is whatever Kubo just showed.
     if intent is not None and intent.name == "open_result":
         reply = tools.open_result(ctx)
         if not reply.unresolved or llm is None:

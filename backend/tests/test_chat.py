@@ -1,4 +1,4 @@
-"""Khushi's chat: rules, actions, the LLM fallback, and history."""
+"""Kubo's chat: rules, actions, the LLM fallback, and history."""
 
 from datetime import date, timedelta
 
@@ -16,7 +16,7 @@ from tests.test_classify import FakeLLM
 
 @pytest.fixture
 def opened(monkeypatch):
-    """Record what Khushi would launch or open instead of really doing it."""
+    """Record what Kubo would launch or open instead of really doing it."""
     log: list[tuple[str, str]] = []
     monkeypatch.setattr(actions, "_spawn", lambda argv: log.append(("spawn", " ".join(argv))))
     monkeypatch.setattr(actions, "_open_with_system", lambda t: log.append(("open", t)))
@@ -46,7 +46,7 @@ def say(client, text: str) -> dict:
 
 
 @pytest.mark.parametrize("text, name, args", [
-    ("Hey Khushi, can you open Spotify for me please?", "open", {"target": "Spotify"}),
+    ("Hey Kubo, can you open Spotify for me please?", "open", {"target": "Spotify"}),
     ("Open Google Chrome", "open", {"target": "Google Chrome"}),
     ("play lofi on youtube", "play", {"q": "lofi", "where": "youtube"}),
     ("play arijit singh on spotify", "play", {"q": "arijit singh", "where": "spotify"}),
@@ -74,9 +74,13 @@ def test_rules_understand_everyday_commands(text, name, args):
     assert intent is not None and (intent.name, intent.args) == (name, args)
 
 
-def test_greeting_keeps_working_with_her_name():
+def test_greeting_keeps_working_with_kubos_name():
+    assert parse("hi kubo").name == "greet"
+    assert parse("Hey Kubo, open spotify").args == {"target": "spotify"}
+    # The old name still works: people say it out of habit.
     assert parse("hi khushi").name == "greet"
-    assert parse("Hey Khushi, open spotify").args == {"target": "spotify"}
+    assert parse("hey khushi, open spotify").args == {"target": "spotify"}
+    assert parse("open spotify khushi").args == {"target": "spotify"}
 
 
 @pytest.mark.parametrize("text", ["what is a deadlock", "explain paging to me",
@@ -245,8 +249,8 @@ def test_organise_starts_a_scan(client, monkeypatch):
 
 
 def test_greeting_uses_the_briefing(client):
-    reply = say(client, "hi khushi")
-    assert "I'm Khushi" in reply["text"] and reply["suggestions"]
+    reply = say(client, "hi kubo")
+    assert "I'm Kubo" in reply["text"] and reply["suggestions"]
 
 
 def test_unknown_request_without_llm_offers_suggestions(client):
@@ -261,7 +265,7 @@ def test_llm_answers_study_questions(client):
     assert reply["text"].startswith("A deadlock is") and reply["by"] == "fake"
 
 
-def test_llm_can_choose_an_action_and_khushi_reports_the_real_result(client, opened):
+def test_llm_can_choose_an_action_and_kubo_reports_the_real_result(client, opened):
     llm.set_llm(FakeLLM({"reply": "Done! I played it.", "action": "play",
                          "target": "rain sounds", "where": "youtube"}))
     reply = say(client, "I can't focus, put something calming on")
@@ -306,7 +310,7 @@ def test_history_and_clear(client, opened):
     say(client, "open youtube")
     history = client.get("/api/chat").json()
     assert [(m["role"], m["text"]) for m in history] == [
-        ("user", "open youtube"), ("khushi", "Opening Youtube.")]
+        ("user", "open youtube"), ("kubo", "Opening Youtube.")]
     assert history[1]["actions"][0]["label"] == "Opened Youtube"
     assert client.delete("/api/chat").status_code == 204
     assert client.get("/api/chat").json() == []
@@ -329,7 +333,7 @@ def test_chat_saves_both_messages(client, session):
     from contextos.models import ChatMessage
 
     say(client, "thanks")
-    assert [m.role for m in session.exec(select(ChatMessage))] == ["user", "khushi"]
+    assert [m.role for m in session.exec(select(ChatMessage))] == ["user", "kubo"]
 
 
 def test_every_rule_ignores_case():
@@ -479,7 +483,7 @@ def test_is_generic(query, generic):
 
 @pytest.fixture
 def extension(monkeypatch):
-    """Pretend Khushi for Chrome is installed; records which sites "open it" was asked for."""
+    """Pretend Kubo for Chrome is installed; records which sites "open it" was asked for."""
     from contextos import browser
 
     asked: list[str] = []
@@ -509,11 +513,11 @@ def test_the_three_step_request_from_the_screenshot(client, opened, extension):
     assert [a["ok"] for a in reply["actions"]] == [True, True, True]
 
 
-def test_without_the_extension_khushi_says_what_she_cannot_do(client, opened):
+def test_without_the_extension_kubo_says_what_it_cannot_do(client, opened):
     reply = say(client, "search carryminati on youtube and then open the first video")
     assert len(opened) == 1  # the search happened
     assert "I can't see the results page myself" in reply["text"]
-    assert "Khushi for Chrome" in reply["text"]
+    assert "Kubo for Chrome" in reply["text"]
 
 
 def test_after_opening_youtube_a_plain_search_happens_there(client, opened):
@@ -575,7 +579,7 @@ def test_the_ai_can_choose_open_result_too(client, opened, extension):
     "Sure, playing it now!",
     "I've opened it for you.",
 ])
-def test_khushi_never_claims_an_action_she_did_not_take(client, claim):
+def test_kubo_never_claims_an_action_it_did_not_take(client, claim):
     llm.set_llm(FakeLLM({"reply": claim, "action": "none"}))
     reply = say(client, "do the thing with the video")
     assert reply["text"] == "Sorry, I can't do that part myself yet."

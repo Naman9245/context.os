@@ -12,7 +12,7 @@ It watches the Downloads folder, reads each new PDF, Word, PowerPoint or image
 file, works out its subject and type, and proposes a tidy library
 (`Semester / Subject / Type /`). Nothing moves until the student approves, and
 every move can be undone. Deadlines found inside files become suggested
-assignments with to-do lists and desktop reminders. Khushi, the assistant,
+assignments with to-do lists and desktop reminders. Kubo, the assistant,
 talks through a chat panel on every page: everyday commands ("open Spotify",
 "what's due this week?") are handled by rules on the laptop, and only
 open-ended questions go to a free-tier AI model (Gemini or Groq), which is
@@ -30,7 +30,7 @@ optional.
 | Everything works with no AI | `LLM_PROVIDER=none`; any AI exception falls back to rules; tests run in this mode |
 | Only a snippet of a document leaves the laptop | `LLM_SNIPPET_CHARS` (default 1,500 characters) |
 | Local actions are allowlisted | `agent/actions.py`: apps from `agent/apps.py`, `http`/`https`/`spotify` links, files inside the library or watched folders |
-| Khushi never claims what did not happen | replies are written from tool results; `chat._CLAIMS_ACTION` |
+| Kubo never claims what did not happen | replies are written from tool results; `chat._CLAIMS_ACTION` |
 | Only this laptop may call the API | Host and Origin checks in `main.create_app`; WebSocket checks in `api/browser.py` |
 | CPU only | no GPU dependencies anywhere |
 
@@ -40,12 +40,12 @@ optional.
 flowchart LR
   subgraph Laptop["Student's laptop"]
     UI["React app<br/>browser tab"]
-    EXT["Khushi for Chrome<br/>MV3 extension"]
+    EXT["Kubo for Chrome<br/>MV3 extension"]
     subgraph Server["contextos serve: FastAPI on 127.0.0.1:8000"]
       API["/api routers"]
       ING["ingest<br/>scan, read, classify, plan, move"]
       TSK["tasks<br/>deadlines, steps, reminders"]
-      AG["agent<br/>Khushi: intents, tools, actions"]
+      AG["agent<br/>Kubo: intents, tools, actions"]
       LLM["llm<br/>Gemini or Groq client"]
       BR["browser bridge"]
     end
@@ -84,7 +84,7 @@ flowchart LR
 | AI | Gemini REST API or Groq's OpenAI-compatible API, called with httpx | free tiers, no vendor SDKs |
 | Reading files | PyMuPDF, Tesseract through pytesseract, python-docx, python-pptx | PDF text and page images, OCR for scans and photos, Office files |
 | Background work | watchdog, Python threads | folder watching, scans, reminder checks |
-| Notifications | `notify-send` (Linux), `osascript` (macOS), plyer (Windows) | Khushi's reminders |
+| Notifications | `notify-send` (Linux), `osascript` (macOS), plyer (Windows) | Kubo's reminders |
 | UI | React 19, React Router 7, Vite 8, TypeScript 6, Tailwind CSS 4; Gabarito and Figtree fonts bundled through fontsource | single-page app styled by the design system in [DESIGN.md](DESIGN.md); Recharts 3 is installed for the Phase 04 charts |
 | Voice | the browser's `speechSynthesis` and `webkitSpeechRecognition` | no downloads, no server work |
 | Chrome extension | Manifest V3 service worker (Chrome 116+) | reuses one tab per site, opens the first result |
@@ -123,16 +123,16 @@ context.os/
 │   │   ├── api/                 routers: health, organize, subjects, files, tasks, chat, browser
 │   │   ├── ingest/              scanner, extract, ocr, classify, planner, pipeline, mover, jobs, watcher
 │   │   ├── tasks/               deadlines, service, steps, reminders
-│   │   ├── agent/               chat, intents, tools, actions, apps, music, khushi, notify
+│   │   ├── agent/               chat, intents, tools, actions, apps, music, kubo, notify
 │   │   ├── llm/                 base (retries, fallback, JSON), gemini, groq, cache, ratelimit
 │   │   └── progress/            empty: Phase 04 goes here
 │   └── tests/                   pytest suites and fixtures
 ├── frontend/src/
 │   ├── App.tsx                  routes
 │   ├── pages/                   Dashboard, Organize, Files, Tasks, Chat, Settings
-│   ├── components/              Layout, ChatPanel, Khushi, UpdateBanner, VoiceSettings, ExtensionSettings, ...
+│   ├── components/              Layout, ChatPanel, Kubo, UpdateBanner, VoiceSettings, ExtensionSettings, ...
 │   └── lib/                     api.ts (fetch wrapper and types), voice.ts, labels.ts
-├── browser-extension/           Khushi for Chrome: manifest.json, background.js, khushi.js, tests
+├── browser-extension/           Kubo for Chrome: manifest.json, background.js, kubo.js, tests
 ├── docs/                        ARCHITECTURE.md (this file), PLAN.md, DESIGN.md, ASSISTANT.md
 ├── CLAUDE.md                    working rules for contributors (AGENTS.md points to it)
 └── .env.example                 the common settings, documented
@@ -162,7 +162,7 @@ context.os/
 | Uvicorn event loop | `cli.py` | HTTP and the extension's WebSocket |
 | FastAPI thread pool | every plain `def` route | the request handlers; this is why a chat request can wait for the extension's answer |
 | `contextos-scan` | `ingest.jobs.ScanJob.request` | one scan at a time; a request during a scan queues one re-run |
-| `khushi-reminders` | `tasks.reminders.ReminderLoop` | reminder checks |
+| `kubo-reminders` | `tasks.reminders.ReminderLoop` | reminder checks |
 | watchdog observer and timers | `ingest.watcher.FolderWatcher` | file events, then a scan after 3 quiet seconds |
 
 ## 7. Data model
@@ -188,7 +188,7 @@ erDiagram
 | `TaskStep` | one line of a to-do list | `task_id`, `text`, `done`, `position`, `written_by` (`you`, `rules` or the provider's name) |
 | `StudySession` | study time | `subject_id`, `started_at`, `ended_at`, `minutes`; defined, not used yet (Phase 04) |
 | `ActivityEvent` | things worth counting in a week | `kind` (`task_done`, `files_organized`, `session`), `ref_id`, `count`, `at`; written when a task is finished (removed if it is un-ticked) and for each organised batch; `session` is not used yet |
-| `ChatMessage` | the conversation with Khushi | `role` (`user` or `khushi`), `text`, `payload` (JSON: actions, task and file cards, suggestions, who answered, context) |
+| `ChatMessage` | the conversation with Kubo | `role` (`user` or `kubo`), `text`, `payload` (JSON: actions, task and file cards, suggestions, who answered, context) |
 | `Setting` | key/value pairs | defined, not used yet |
 
 Enums: `DocType` is `notes`, `slides`, `assignment`, `question_paper`, `lab`,
@@ -289,7 +289,7 @@ root and never a file.
 ```mermaid
 stateDiagram-v2
   [*] --> suggested : deadline found in a file, or an assignment with no date
-  [*] --> todo : added by you or through Khushi
+  [*] --> todo : added by you or through Kubo
   suggested --> todo : you confirm or give the date
   suggested --> dismissed : not a deadline
   todo --> done : marked finished
@@ -317,11 +317,11 @@ stateDiagram-v2
   reminded, once for each offset in `REMINDER_DAYS` (5 and 3 days before by
   default), tracked in `Task.reminded_days`. Changing the date resets them. A
   laptop that was off gets one catch-up reminder, not one for every missed day.
-- **Khushi's briefing** (`agent/khushi.py`), the card on the Dashboard and
+- **Kubo's briefing** (`agent/kubo.py`), the card on the Dashboard and
   Assignments pages, is built by rules from the database, so loading it never
   spends AI quota.
 
-## 10. Khushi's chat
+## 10. Kubo's chat
 
 ```mermaid
 flowchart TD
@@ -333,7 +333,7 @@ flowchart TD
   RULES -->|no match, or vague like: search this| AI{"AI set up?"}
   AI -->|yes| PLAN["The AI returns a reply plus at most one action"]
   PLAN --> TOOLS
-  AI -->|no| HELP["Khushi says what she can do"]
+  AI -->|no| HELP["Kubo says what it can do"]
   TOOLS --> ACT["agent/actions.py: the only code that touches the OS"]
   ACT --> SAY["The reply describes what really happened"]
 ```
@@ -344,10 +344,10 @@ flowchart TD
   and keeps the student's casing, so "DBMS mini project" stays as typed. New
   everyday commands go here, not into the AI prompt.
 - **The AI fallback** (`agent/chat.py`) gets today's date, up to 10 open
-  assignments, the subject names, what Khushi did last, and the last 10
+  assignments, the subject names, what Kubo did last, and the last 10
   messages (each cut to 300 characters). It returns a `ChatPlan`: a reply and
   at most one action from the same allowlist. If the reply claims an action
-  ("Opening...") that it did not choose, Khushi says she cannot do that instead.
+  ("Opening...") that it did not choose, Kubo says it cannot do that instead.
   Quota and overload errors are told honestly ("busy" or "used up for today").
 - **Context**: every reply records what it produced (a search, files,
   assignments, a page), so "open it", "mark it done" and corrections work. A
@@ -373,17 +373,17 @@ flowchart TD
 | OCR | `tesseract` on PATH | `tesseract` on PATH | `tesseract` on PATH |
 
 macOS code paths exist but are unverified. A launch that dies within one second
-on Linux raises `LaunchFailed`, and Khushi says it did not open.
+on Linux raises `LaunchFailed`, and Kubo says it did not open.
 
-## 11. Khushi for Chrome
+## 11. Kubo for Chrome
 
 Opening a link through the operating system always opens a new tab, and Chrome
-lets no outside program choose a tab. The extension keeps one Khushi tab per
+lets no outside program choose a tab. The extension keeps one Kubo tab per
 site and reuses it.
 
 ```mermaid
 sequenceDiagram
-  participant K as Khushi on the server
+  participant K as Kubo on the server
   participant B as Browser bridge
   participant E as Extension worker
   participant T as Chrome tabs
@@ -391,7 +391,7 @@ sequenceDiagram
   B-->>E: ping every 20 seconds
   K->>B: open this URL
   B->>E: open, with the URL and its site
-  E->>T: reuse Khushi's tab for that site, or make one
+  E->>T: reuse Kubo's tab for that site, or make one
   E-->>B: result ok
   alt no extension, no answer within 3 seconds, or a refusal
     K->>K: open it the normal way instead
@@ -404,16 +404,16 @@ sequenceDiagram
 - `site_of` (Python) and `siteOf` (JavaScript) must agree; `site-cases.json` is
   the shared test table.
 - "Open it" / "play the first one" asks the extension to read the first result
-  on Khushi's results tab (YouTube, Google, Wikipedia), waiting up to 10 seconds
-  for the page. Without the extension, Khushi says she cannot see the page.
+  on Kubo's results tab (YouTube, Google, Wikipedia), waiting up to 10 seconds
+  for the page. Without the extension, Kubo says it cannot see the page.
 - The worker reconnects when Chrome starts, when the extension loads, and every
   minute. The latest connection wins.
 
 ## 12. Voice
 
-All in the browser (`frontend/src/lib/voice.ts`). Khushi reads her replies and
+All in the browser (`frontend/src/lib/voice.ts`). Kubo reads its replies and
 their cards aloud with `speechSynthesis`, in chunks of about 180 characters
-because Chrome cuts long utterances. She prefers an en-IN or female voice. The
+because Chrome cuts long utterances. It prefers an en-IN or female voice. The
 mic uses `webkitSpeechRecognition`, which works in Google Chrome only and sends
 audio to Google (Settings says so). Listening languages: English (India, US,
 UK) and Hindi, en-IN by default. The mic stays on until you tap stop and
@@ -424,10 +424,10 @@ it is never sent by itself. Preferences live in the browser's localStorage.
 
 | Route | Page | What it does |
 |---|---|---|
-| `/` | Dashboard | the day as a stack of colour bands (greeting, Khushi's briefing, files to organise, the library); assignment counts; what is coming up |
+| `/` | Dashboard | the day as a stack of colour bands (greeting, Kubo's briefing, files to organise, the library); assignment counts; what is coming up |
 | `/organize` | Organize | scan, review and edit the plan, approve, skip, undo recent batches |
 | `/files` | Files | the organised library by semester; open a file |
-| `/tasks` | Assignments | Khushi's questions, assignments soonest first, to-do lists |
+| `/tasks` | Assignments | Kubo's questions, assignments soonest first, to-do lists |
 | `/progress` | placeholder | "Phase 4" |
 | `/chat` | Chat | the full conversation |
 | `/settings` | Settings | subjects, setup status, voice, the extension, a test notification |
@@ -436,7 +436,7 @@ The look (colour tokens, fonts, shapes, the shared components) is described in
 [DESIGN.md](DESIGN.md); the tokens are in `src/index.css`. Wide screens get a
 dark navigation rail on the left, phones a bar along the bottom.
 
-The floating Khushi panel is on every page. `lib/api.ts` is a small typed
+The floating Kubo panel is on every page. `lib/api.ts` is a small typed
 `fetch` wrapper; in development Vite proxies `/api` to `127.0.0.1:8000`. In a
 production build, `UpdateBanner` compares the `build` id from `/api/health`
 with the one the page loaded with and offers a reload after a rebuild.
@@ -466,7 +466,7 @@ All routes are under `/api`.
 | `POST /tasks/{id}/steps` | add a step |
 | `PATCH /tasks/steps/{id}`, `DELETE /tasks/steps/{id}` | tick or edit; remove |
 | `POST /tasks/test-notification` | show a test reminder |
-| `GET /khushi/briefing` | Khushi's briefing |
+| `GET /kubo/briefing` | Kubo's briefing |
 | `GET /chat`, `POST /chat`, `DELETE /chat` | history, send a message, clear |
 | `WS /browser/ws` | the Chrome extension's connection |
 
@@ -490,7 +490,7 @@ That is 29 HTTP endpoints and one WebSocket. Interactive docs are at
   file never spends quota twice.
 - **JSON mode**: the reply must validate against a Pydantic model; one repair
   request is made if it does not.
-- **Honest errors**: `LLMUnavailable.kind` is `busy` or `quota`, and Khushi
+- **Honest errors**: `LLMUnavailable.kind` is `busy` or `quota`, and Kubo
   tells the student which.
 - Gemini runs with `thinkingLevel: minimal` by default (about twice as fast for
   sorting files) and drops it for models that reject it. Prompts that include
@@ -501,7 +501,7 @@ That is 29 HTTP endpoints and one WebSocket. Interactive docs are at
 |---|---|---|---|
 | Sorting a file | rules are under 0.6 confident and there is something to send | file name, the rules' guess, subject list, first 1,500 characters | the rules' answer, marked "check this" when unsure |
 | To-do list | only when you press the button | title, subject, due date, first 1,500 characters of the sheet | one step per question found |
-| Chat | rules did not handle the message, or it was vague | see section 10 | Khushi lists what she can do |
+| Chat | rules did not handle the message, or it was vague | see section 10 | Kubo lists what it can do |
 | Music names | a play request naming an artist or song | the request only | the request as typed |
 
 ## 16. Security and privacy

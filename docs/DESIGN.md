@@ -15,7 +15,7 @@ navigation bar.
 
 **The signature** is the Dashboard's "today" stack: coloured bands tucked under
 one another like the tab dividers in a binder. Coral holds the date and
-Khushi's greeting, paper what Khushi says, sun the files waiting to be
+Kubo's greeting, paper what Kubo says, sun the files waiting to be
 organised, pine the library. The Files page repeats the idea quietly: each
 subject's header is tinted in that subject's colour, like a divider. The band
 stack belongs to the Dashboard only; every other page stays calm.
@@ -29,11 +29,11 @@ stack belongs to the Dashboard only; every other page stays calm.
 | `stone-900` (ink) | `#1E1C23` | text, the navigation, main buttons |
 | `stone-500` | `#655B51` | secondary text |
 | `coral` | `#E8614F` | the greeting band, your chat messages, late deadlines |
-| `sun` | `#F6B940` | the active page in the nav, Khushi, files to organise, due dates |
+| `sun` | `#F6B940` | the active page in the nav, Kubo, files to organise, due dates |
 | `pine` | `#2E6B62` | the library |
 | `lilac` | `#A898F2` | progress (phase 04) |
 | `tangerine` | `#F39A48` | spare, for a future feature |
-| `butter`, `blush`, `mint`, `haze`, `peach` | `#FCE7B5`, `#F9D5D0`, `#D3E8DF`, `#E7E1FD`, `#FDDCBB` | soft tiles, Khushi's speech bubble |
+| `butter`, `blush`, `mint`, `haze`, `peach` | `#FCE7B5`, `#F9D5D0`, `#D3E8DF`, `#E7E1FD`, `#FDDCBB` | soft tiles, Kubo's speech bubble |
 | `accent` | `#B53B2A`, `#F08A78` in dark mode | links, focus rings, checkboxes and sliders |
 
 Tailwind's own `stone`, `amber`, `emerald` and `red` scales are re-tuned in
@@ -62,7 +62,7 @@ Rules:
   `@fontsource-variable/figtree`, 5.3.0), so they work offline and nothing is
   requested from Google.
 - Small capital labels (`text-xs font-bold uppercase tracking-[0.14em]
-  text-stone-500`) are rare: "Khushi says" is the only one so far.
+  text-stone-500`) are rare: "Kubo says" is the only one so far.
 
 ## 4. Shape
 
@@ -70,7 +70,7 @@ Rules:
   tiles `rounded-[20px]`; buttons, chips and badges are pills.
 - Tailwind's radius scale is re-tuned too: `md` 14px, `lg` 20px, `xl` 24px,
   `2xl` 28px, `3xl` 36px.
-- Flat surfaces. Only floating things get a shadow: the chat panel, Khushi's
+- Flat surfaces. Only floating things get a shadow: the chat panel, Kubo's
   button and the navigation bar on phones.
 
 ## 5. Components
@@ -85,7 +85,7 @@ Paths are under `frontend/src/`.
 | `Notice` | `components/ui.tsx` | `tone`: info, warn, bad |
 | `ArrowCircle` | `components/ui.tsx` | the round arrow that marks something you can open; put it inside a link with the `group` class; `light` on pine and other dark backgrounds |
 | `inputClass` | `components/ui.tsx` | rounded inputs with an accent focus ring |
-| `KhushiAvatar` | `components/Khushi.tsx` | a sun circle with an ink "K" |
+| `KuboAvatar` | `components/Kubo.tsx` | a sun circle with an ink "K" |
 | `Page` | `components/Page.tsx` | each page's display title and subtitle |
 | `Band` | `pages/Dashboard.tsx` | the signature stack; Dashboard only |
 | icons | `components/icons.tsx` | 24px stroke icons drawn for the app, coloured by `currentColor` |
@@ -95,7 +95,7 @@ Paths are under `frontend/src/`.
 - Wide screens (768px and up): a dark rail on the left with the wordmark and
   the pages, icon and label; the current page sits on sun.
 - Phones: the same links as a dark pill bar along the bottom, icons only (each
-  has its label as its accessible name); Khushi's button floats above the bar.
+  has its label as its accessible name); Kubo's button floats above the bar.
 - Content is at most 72rem wide (`max-w-6xl`). The Dashboard splits into two
   columns from 1024px.
 - A grid holding truncated text needs `grid-cols-1` (`minmax(0, 1fr)`) on

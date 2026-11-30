@@ -1,4 +1,4 @@
-"""Khushi's deadline reminders: N days before (default 5 and 3), each sent once.
+"""Kubo's deadline reminders: N days before (default 5 and 3), each sent once.
 
 If the laptop was off when a reminder was due, the next check sends a single
 catch-up ("due in 2 days") rather than every missed one at once.
@@ -86,7 +86,7 @@ class ReminderLoop:
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
-        self._thread = threading.Thread(target=self._loop, name="khushi-reminders", daemon=True)
+        self._thread = threading.Thread(target=self._loop, name="kubo-reminders", daemon=True)
         self._thread.start()
 
     def _loop(self) -> None:

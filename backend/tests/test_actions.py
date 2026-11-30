@@ -89,7 +89,7 @@ def test_without_systemd_it_starts_the_program_itself(systemd, monkeypatch):
     assert fake.popen == [["discord"]] and fake.calls == []
 
 
-def test_khushi_admits_when_an_app_did_not_open(monkeypatch):
+def test_kubo_admits_when_an_app_did_not_open(monkeypatch):
     def broken(app):
         raise actions.LaunchFailed("snap-confine is packaged without necessary permissions")
 

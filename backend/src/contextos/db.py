@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from sqlalchemy import Engine, event, inspect, text
 from sqlmodel import Session, SQLModel, create_engine
 
-from contextos import models  # noqa: F401 - registers the tables on SQLModel.metadata
+from contextos import models  # also registers the tables on SQLModel.metadata
 from contextos.config import Settings, get_settings
 
 _engine: Engine | None = None
@@ -45,6 +45,17 @@ def init_db(engine: Engine | None = None) -> None:
     engine = engine or get_engine()
     SQLModel.metadata.create_all(engine)
     _add_missing_columns(engine)
+    _rename_assistant(engine)
+
+
+def _rename_assistant(engine: Engine) -> None:
+    """The assistant was renamed from Khushi to Kubo (Nov 2026). Older chat rows
+    still say role "khushi"; relabel them so the history keeps showing. A no-op
+    once done."""
+    table = models.ChatMessage.__tablename__
+    with engine.begin() as conn:
+        conn.execute(text(f'UPDATE "{table}" SET role = :new WHERE role = :old'),
+                     {"new": "kubo", "old": "khushi"})
 
 
 def _add_missing_columns(engine: Engine) -> None:

@@ -123,7 +123,7 @@ def open_path(path: Path, allowed_roots: list[Path]) -> None:
 def open_url(url: str) -> None:
     """Open a web page (or a spotify: link) in the default browser / app.
 
-    With the "Khushi for Chrome" extension, web pages go to Khushi's own tab for
+    With the "Kubo for Chrome" extension, web pages go to Kubo's own tab for
     that site instead of a new tab every time.
     """
     scheme = urlsplit(url).scheme.lower()

@@ -13,7 +13,7 @@ export const DOC_TYPES: { value: DocType; label: string }[] = [
 
 export const typeLabel = (t: DocType) => DOC_TYPES.find((d) => d.value === t)?.label ?? t
 
-/** Colour of one of Khushi's briefing lines by its tone, readable on haze, paper and ink. */
+/** Colour of one of Kubo's briefing lines by its tone, readable on haze, paper and ink. */
 export const LINE_TONE = {
   info: '',
   warn: 'text-amber-800 dark:text-amber-300',

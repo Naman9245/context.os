@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import KhushiCard, { KhushiAvatar } from '../components/Khushi'
+import KuboCard, { KuboAvatar } from '../components/Kubo'
 import Page from '../components/Page'
 import { Button, Card, Notice, SubjectDot, inputClass } from '../components/ui'
 import { api, type Subject, type Task } from '../lib/api'
@@ -37,7 +37,7 @@ export default function Tasks() {
     api.get<Subject[]>('/subjects').then(setSubjects)
   }, [load])
 
-  // Replace one task in place after an edit, then refresh Khushi's summary.
+  // Replace one task in place after an edit, then refresh Kubo's summary.
   const update = (t: Task) => {
     setTasks((prev) => prev?.map((x) => (x.id === t.id ? t : x)) ?? null)
     setBriefingKey((k) => k + 1)
@@ -61,12 +61,12 @@ export default function Tasks() {
   return (
     <Page title="Assignments" subtitle="Everything you need to hand in, soonest first.">
       <div className="space-y-6">
-        <KhushiCard refreshKey={briefingKey} />
+        <KuboCard refreshKey={briefingKey} />
         {error && <Notice tone="bad">{error}</Notice>}
 
         {questions.length > 0 && (
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold text-stone-500">Khushi has a few questions</h2>
+            <h2 className="text-sm font-semibold text-stone-500">Kubo has a few questions</h2>
             {questions.map((t) => (
               <QuestionCard
                 key={t.id}
@@ -103,7 +103,7 @@ export default function Tasks() {
           <Card className="py-10 text-center">
             <p className="font-medium">No assignments yet.</p>
             <p className="mt-1 text-sm text-stone-500">
-              When you scan your files, Khushi adds every assignment she finds here.
+              When you scan your files, Kubo adds every assignment it finds here.
             </p>
           </Card>
         )}
@@ -194,7 +194,7 @@ function QuestionCard({
 
   return (
     <div className="flex gap-3">
-      <KhushiAvatar size={28} />
+      <KuboAvatar size={28} />
       <Card className="min-w-0 flex-1 py-3">
         {task.due_at && !changing ? (
           <>
@@ -339,7 +339,7 @@ function TaskCard({
           {total === 0 ? (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Button onClick={() => writeSteps()} disabled={writing}>
-                {writing ? 'Khushi is writing…' : 'Let Khushi write a to-do list'}
+                {writing ? 'Kubo is writing…' : 'Let Kubo write a to-do list'}
               </Button>
               <span className="text-stone-500">or add your own steps below.</span>
             </div>

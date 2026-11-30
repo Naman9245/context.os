@@ -1,6 +1,6 @@
-"""What Khushi can actually do. Rules and the LLM both end up calling these.
+"""What Kubo can actually do. Rules and the LLM both end up calling these.
 
-Every method returns a Reply with the text Khushi says, what she did, and
+Every method returns a Reply with the text Kubo says, what it did, and
 any tasks or files to show as cards. Replies are written from real results
 (never from what the LLM imagined happened).
 """
@@ -251,7 +251,7 @@ class Tools:
         result = bridge.open_first(site)
         if result is None:
             return Reply("I can't see the results page myself, so I don't know which one is "
-                         "first. Click it - or install Khushi for Chrome (Settings) and I'll "
+                         "first. Click it - or install Kubo for Chrome (Settings) and I'll "
                          "open it for you next time.")
         if not result.get("ok"):
             return Reply("I couldn't find a result to open on that page. Is it still open?")
@@ -261,7 +261,7 @@ class Tools:
                      context={"kind": "page", "title": title, "url": result.get("url")})
 
     def complete_in_context(self, ctx: dict | None) -> Reply:
-        """'mark it done' right after Khushi showed exactly one assignment."""
+        """'mark it done' right after Kubo showed exactly one assignment."""
         c = ctx or {}
         ids = c.get("task_ids", []) if c.get("kind") == "tasks" else []
         task = self.session.get(Task, ids[0]) if len(ids) == 1 else None

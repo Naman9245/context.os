@@ -1,4 +1,4 @@
-"""Talking to Khushi."""
+"""Talking to Kubo."""
 
 from __future__ import annotations
 
@@ -71,17 +71,17 @@ def send(body: MessageIn, session: Session = Depends(get_session)) -> Exchange:
         raise HTTPException(422, "say something!")
     text = text[:MAX_LEN]
     reply = respond(session, text, settings=get_settings(), llm=get_llm())
-    # The user's message is saved after Khushi answers, so it is not in her LLM
+    # The user's message is saved after Kubo answers, so it is not in Kubo's LLM
     # history twice (it is already the prompt's last line).
     user = ChatMessage(role="user", text=text)
     session.add(user)
     session.commit()
-    khushi = ChatMessage(role="khushi", text=reply.text, payload=reply.payload())
-    session.add(khushi)
+    kubo = ChatMessage(role="kubo", text=reply.text, payload=reply.payload())
+    session.add(kubo)
     session.commit()
     session.refresh(user)
-    session.refresh(khushi)
-    return Exchange(user=_out(session, user), reply=_out(session, khushi))
+    session.refresh(kubo)
+    return Exchange(user=_out(session, user), reply=_out(session, kubo))
 
 
 @router.delete("", status_code=204)

@@ -158,7 +158,7 @@ export type ChatAction = { label: string; ok: boolean; url?: string | null }
 
 export type ChatMessage = {
   id: number
-  role: 'user' | 'khushi'
+  role: 'user' | 'kubo'
   text: string
   created_at: string
   actions: ChatAction[]

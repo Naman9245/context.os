@@ -7,16 +7,16 @@ students who are drowning in PDFs, assignments and deadlines.
   every PDF (including scanned ones), works out the subject and type, and
   moves it into a clean `Semester / Subject / Type /` library. You approve
   every move first, and any move can be undone.
-- **Keeps track of your assignments.** Khushi, the assistant, finds due dates in
+- **Keeps track of your assignments.** Kubo, the assistant, finds due dates in
   assignment sheets and notices, asks you when one has none, writes a to-do
   checklist for each assignment, and reminds you 5 and 3 days before.
 - **Tracks your week.** It includes a study timer, a weekly progress chart,
   and an AI summary of where your time went.
-- **Talks to you.** Chat with Khushi from any page: "what's due this week?",
+- **Talks to you.** Chat with Kubo from any page: "what's due this week?",
   "open Spotify", "play lofi on YouTube", "search black holes on Wikipedia",
   "I finished the DBMS assignment", "open my OS notes". Everyday commands work
-  instantly without any AI; study questions go to Gemini. Khushi reads her
-  replies aloud, and in Chrome you can talk to her with the mic button.
+  instantly without any AI; study questions go to Gemini. Kubo reads its
+  replies aloud, and in Chrome you can talk to Kubo with the mic button.
 
 It runs entirely on your machine. With `LLM_PROVIDER=none` nothing leaves it
 at all. With a free Gemini or Groq key, only a short snippet of each
@@ -54,10 +54,10 @@ PyMuPDF + Tesseract OCR · Gemini / Groq (free tier)
 
 ## Status
 
-The file organiser, assignments with reminders, and Khushi's chat and voice work end
+The file organiser, assignments with reminders, and Kubo's chat and voice work end
 to end. Next: a weekly progress page, then starting with the laptop - see the
 [plan](docs/PLAN.md). How it is built: [architecture](docs/ARCHITECTURE.md).
-Where it is going: a hands-free, Hinglish-speaking Khushi that runs the laptop by
-voice, in the [assistant plan](docs/ASSISTANT.md). Its next look: Kubo, a
-TV-headed robot that takes over from Khushi, in a Claude-style layout drawn in
-Kubo's own colours, in the [Kubo design](docs/KUBO.md).
+Where it is going: a hands-free, Hinglish-speaking Kubo that runs the laptop by
+voice, in the [assistant plan](docs/ASSISTANT.md). Its next look: a
+Claude-style layout drawn in the colours of Kubo, the TV-headed robot that
+replaced Khushi, in the [Kubo design](docs/KUBO.md).

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, type Briefing } from '../lib/api'
 import { LINE_TONE } from '../lib/labels'
 
-export function KhushiAvatar({ size = 40 }: { size?: number }) {
+export function KuboAvatar({ size = 40 }: { size?: number }) {
   return (
     <div
       aria-hidden
@@ -15,18 +15,18 @@ export function KhushiAvatar({ size = 40 }: { size?: number }) {
   )
 }
 
-/** Khushi's speech bubble with her briefing. `refreshKey` reloads it after changes. */
-export default function KhushiCard({ refreshKey = 0 }: { refreshKey?: number }) {
+/** Kubo's speech bubble with the briefing. `refreshKey` reloads it after changes. */
+export default function KuboCard({ refreshKey = 0 }: { refreshKey?: number }) {
   const [b, setB] = useState<Briefing | null>(null)
 
   useEffect(() => {
-    api.get<Briefing>('/khushi/briefing').then(setB, () => setB(null))
+    api.get<Briefing>('/kubo/briefing').then(setB, () => setB(null))
   }, [refreshKey])
 
   if (!b) return null
   return (
     <div className="flex gap-3">
-      <KhushiAvatar size={44} />
+      <KuboAvatar size={44} />
       <div className="min-w-0 flex-1 rounded-[24px] rounded-tl-md bg-haze px-5 py-4 text-stone-900 dark:bg-stone-900 dark:text-stone-100 dark:ring-1 dark:ring-stone-800">
         <p className="font-display text-lg font-bold">{b.greeting}</p>
         <ul className="mt-1.5 space-y-1 text-sm">

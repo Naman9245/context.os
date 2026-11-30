@@ -1,4 +1,4 @@
-"""The "Khushi for Chrome" bridge: Khushi's own tabs, and who may connect."""
+"""The "Kubo for Chrome" bridge: Kubo's own tabs, and who may connect."""
 
 import json
 import threading
@@ -37,7 +37,7 @@ def test_manifest_key_gives_the_id_contextos_trusts():
 
 @pytest.mark.parametrize("origin", ["https://evil.example", "http://localhost:8000",
                                     "chrome-extension://someotherextensionidxxxxxxxxxxx", None])
-def test_only_khushis_extension_may_connect(client, origin):
+def test_only_kubos_extension_may_connect(client, origin):
     headers = {"origin": origin} if origin else {}
     with pytest.raises(WebSocketDisconnect) as e:
         with client.websocket_connect(WS, headers=headers) as ws:
@@ -61,7 +61,7 @@ def _open_in_thread(url):
     return t, result
 
 
-def test_links_go_to_khushis_tab_through_the_extension(client, monkeypatch):
+def test_links_go_to_kubos_tab_through_the_extension(client, monkeypatch):
     opened_normally = []
     monkeypatch.setattr(actions, "_open_with_system", opened_normally.append)
     with client.websocket_connect(WS,

@@ -1,4 +1,4 @@
-"""The "Khushi for Chrome" extension connects here."""
+"""The "Kubo for Chrome" extension connects here."""
 
 from __future__ import annotations
 

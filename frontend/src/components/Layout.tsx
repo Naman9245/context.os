@@ -10,7 +10,7 @@ import {
   HomeIcon,
   SortIcon,
 } from './icons'
-import { KhushiAvatar } from './Khushi'
+import { KuboAvatar } from './Kubo'
 import UpdateBanner from './UpdateBanner'
 
 const NAV = [
@@ -73,14 +73,14 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      {/* Khushi is one click away on every page. */}
+      {/* Kubo is one click away on every page. */}
       {!onChatPage && (
         <>
           {chatOpen && (
             <div className="fixed inset-0 z-40 flex flex-col bg-stone-50 sm:inset-auto sm:right-5 sm:bottom-40 sm:h-[580px] sm:max-h-[calc(100vh-12rem)] sm:w-[400px] sm:overflow-hidden sm:rounded-[28px] sm:border sm:border-stone-200 sm:shadow-2xl sm:shadow-stone-900/15 md:bottom-24 dark:bg-stone-950 sm:dark:border-stone-800">
               <div className="flex items-center gap-2.5 bg-sun px-4 py-3 text-stone-900">
-                <KhushiAvatar size={32} />
-                <span className="font-display text-lg font-bold">Khushi</span>
+                <KuboAvatar size={32} />
+                <span className="font-display text-lg font-bold">Kubo</span>
                 <Link
                   to="/chat"
                   onClick={() => setChatOpen(false)}
@@ -103,11 +103,11 @@ export default function Layout() {
           )}
           <button
             onClick={() => setChatOpen((o) => !o)}
-            aria-label={chatOpen ? 'Close Khushi' : 'Talk to Khushi'}
-            title="Talk to Khushi"
+            aria-label={chatOpen ? 'Close Kubo' : 'Talk to Kubo'}
+            title="Talk to Kubo"
             className={`fixed right-5 bottom-24 z-50 rounded-full shadow-lg shadow-stone-900/20 transition hover:scale-105 md:bottom-6 ${chatOpen ? 'hidden sm:block' : ''}`}
           >
-            <KhushiAvatar size={56} />
+            <KuboAvatar size={56} />
           </button>
         </>
       )}

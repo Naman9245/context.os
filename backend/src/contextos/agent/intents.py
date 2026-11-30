@@ -20,16 +20,18 @@ class Intent:
     args: dict[str, str] = field(default_factory=dict)
 
 
-# "hi khushi" -> "hi": her name goes, the greeting stays.
-_GREETING_NAME = re.compile(r"^(hey|hi|hello|ok|okay|yo)\s+khushi\b[,!.]?", re.I)
+# "hi kubo" -> "hi": the name goes, the greeting stays. The old name, Khushi,
+# still works: people say it out of habit.
+_NAME = r"(?:kubo|khushi)"
+_GREETING_NAME = re.compile(rf"^(hey|hi|hello|ok|okay|yo)\s+{_NAME}\b[,!.]?", re.I)
 # Politeness and filler that never changes what is being asked.
 _FILLER = [re.compile(p, re.I) for p in [
-    r"^khushi\b[,!.]?\s*",
+    rf"^{_NAME}\b[,!.]?\s*",
     # "hey, open spotify" -> "open spotify", but a lone "hi" stays a greeting.
     r"^(hey|hi|hello|ok|okay|yo)[,!.]?\s+(?=\S)",
     r"^(can|could|would|will)\s+you\s+((please|like|just|kindly)\s+)*", r"^(please|just|kindly)\s+",
     r"^(i\s+want\s+you\s+to|i\s+need\s+you\s+to)\s+",
-    r"\s+(please|pls|plz)$", r"\s+for\s+me$", r",?\s+khushi$",
+    r"\s+(please|pls|plz)$", r"\s+for\s+me$", rf",?\s+{_NAME}$",
 ]]
 _ENGINES = "|".join(sorted(ENGINE_ALIASES, key=len, reverse=True))
 _IN_BROWSER = r"(?:\s+(?:in|on|using)\s+(?:google\s+)?(?:chrome|the\s+browser|browser|firefox))?"
@@ -39,7 +41,7 @@ def clean(text: str) -> str:
     """Drop politeness and filler. Keeps the user's casing, so "DBMS" stays "DBMS"."""
     t = re.sub(r"[?!.]+$", "", text.strip()).strip()
     t = _GREETING_NAME.sub(r"\1", t).strip()
-    for _ in range(2):  # fillers can be stacked: "hey khushi, can you please ..."
+    for _ in range(2):  # fillers can be stacked: "hey kubo, can you please ..."
         for pattern in _FILLER:
             t = pattern.sub("", t).strip()
     return re.sub(r"\s+", " ", t)
@@ -52,7 +54,7 @@ RULES: list[tuple[str, re.Pattern[str]]] = [
         r"^(help|what can you do|what do you do|who are you|how do you work|commands)$", re.I)),
     ("time", re.compile(r"^what('?s| is) the (time|date|day)( today)?$|^what (day|time) is it( today| now)?$", re.I)),
 
-    # "open it", "play the first one", "watch that video": whatever Khushi just showed.
+    # "open it", "play the first one", "watch that video": whatever Kubo just showed.
     ("open_result", re.compile(r"^(?:open|play|start|show|watch|click|put on)(?: me)? (?:it|that|this|them|those|these|that one|this one|the (?:video|song|file|link|result|page)|(?:that|this) (?:video|song|file|link|result)|the (?:first|top|1st)(?: one| video| song| file| link| result)?|(?:first|top|1st) (?:one|video|song|file|link|result))(?: (?:that )?(?:you|u) (?:see|find|get|got))?(?: (?:in|on|from) (?:that|it|there|them|the (?:results?|page|list|search)))?(?: there)?(?: please)?$", re.I)),
 
     # play lofi / play arijit singh on spotify / play something nice in spotigfy.

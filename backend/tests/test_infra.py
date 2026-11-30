@@ -27,6 +27,24 @@ def test_init_db_adds_columns_new_phases_introduce(tmp_path):
     engine.dispose()
 
 
+def test_chat_history_from_before_the_rename_still_shows(tmp_path):
+    """Rows saved while the assistant was called Khushi become Kubo's."""
+    engine = db.make_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    db.init_db(engine)
+    with engine.begin() as conn:
+        for role in ("user", "khushi"):
+            conn.execute(text("INSERT INTO chatmessage (role, text, payload, created_at) "
+                              "VALUES (:role, 'hi', '{}', '2026-11-01 10:00:00')"), {"role": role})
+
+    db.init_db(engine)
+    db.init_db(engine)  # running it again changes nothing
+
+    with engine.connect() as conn:
+        roles = [r for (r,) in conn.execute(text("SELECT role FROM chatmessage ORDER BY id"))]
+    assert roles == ["user", "kubo"]
+    engine.dispose()
+
+
 def test_watcher_debounces_a_burst_into_one_scan(tmp_path):
     calls = []
     fired = threading.Event()

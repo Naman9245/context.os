@@ -1,8 +1,8 @@
-"""The "Khushi for Chrome" extension (browser-extension/): Khushi's own tabs.
+"""The "Kubo for Chrome" extension (browser-extension/): Kubo's own tabs.
 
 Opening a link through the system always makes Chrome open a new tab, and
 Chrome lets no outside program pick a tab. The extension can: it keeps one
-Khushi tab per site and reuses it, so "open YouTube" then "search carryminati
+Kubo tab per site and reuses it, so "open YouTube" then "search carryminati
 on YouTube" happen in the same tab.
 
 The extension holds a WebSocket open to ContextOS; `bridge.open()` asks it to
@@ -117,13 +117,13 @@ class BrowserBridge:
             return None
 
     def open(self, url: str) -> bool:
-        """Open `url` in Khushi's tab. False when the extension can't (not installed,
+        """Open `url` in Kubo's tab. False when the extension can't (not installed,
         not connected, no answer) - the caller then opens the link the normal way."""
         result = self._request({"type": "open", "url": url, "site": site_of(url)})
         return bool(result and result.get("ok"))
 
     def open_first(self, site: str) -> dict | None:
-        """Open the first result on Khushi's results page for `site` ("play it").
+        """Open the first result on Kubo's results page for `site` ("play it").
 
         {"ok": True, "title", "url"} when it worked, {"ok": False, "error"} when the
         extension answered but couldn't, None when there is no extension to ask.

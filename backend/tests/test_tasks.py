@@ -1,4 +1,4 @@
-"""Assignments, Khushi's questions, to-do steps, reminders and the briefing."""
+"""Assignments, Kubo's questions, to-do steps, reminders and the briefing."""
 
 from datetime import date, datetime, timedelta
 
@@ -6,7 +6,7 @@ import pytest
 from sqlmodel import select
 
 from contextos import llm
-from contextos.agent.khushi import build_briefing
+from contextos.agent.kubo import build_briefing
 from contextos.models import (
     ActivityEvent,
     DocStatus,
@@ -83,7 +83,7 @@ def test_relabelling_a_file_adds_or_drops_its_question(client, settings):
     assert client.get("/api/tasks").json() == []
 
 
-# -- answering Khushi ------------------------------------------------------------------
+# -- answering Kubo ------------------------------------------------------------------
 
 
 def test_giving_a_deadline_accepts_the_task(client, session):
@@ -263,7 +263,7 @@ def test_reminder_wording(session):
     assert "start with the first one" in body
 
 
-# -- Khushi's briefing ------------------------------------------------------------------
+# -- Kubo's briefing ------------------------------------------------------------------
 
 
 def test_briefing_mentions_what_matters(session):
@@ -275,7 +275,7 @@ def test_briefing_mentions_what_matters(session):
           source=TaskSource.extracted)
     b = build_briefing(session, NOW)
     text = " ".join(line.text for line in b.lines)
-    assert b.greeting == "Good morning! I'm Khushi."
+    assert b.greeting == "Good morning! I'm Kubo."
     assert "OS Lab is overdue" in text
     assert "Due this week: DBMS Assignment 2 (Sun 18 Oct 2026)" in text
     assert "I couldn't find a deadline in DAA Assignment II. When is it due?" in text
@@ -284,13 +284,13 @@ def test_briefing_mentions_what_matters(session):
 
 def test_briefing_when_all_caught_up(session):
     b = build_briefing(session, datetime(2026, 10, 15, 20, 0))
-    assert b.greeting == "Good evening! I'm Khushi."
+    assert b.greeting == "Good evening! I'm Kubo."
     assert [line.text for line in b.lines] == ["You're all caught up. Nice work!"]
 
 
 def test_briefing_endpoint(client):
-    r = client.get("/api/khushi/briefing").json()
-    assert r["name"] == "Khushi" and r["lines"]
+    r = client.get("/api/kubo/briefing").json()
+    assert r["name"] == "Kubo" and r["lines"]
 
 
 def test_test_notification_endpoint(client, monkeypatch):
@@ -299,7 +299,7 @@ def test_test_notification_endpoint(client, monkeypatch):
     shown = []
     monkeypatch.setattr(tasks_api, "notify", lambda t, b: shown.append(t) or True)
     assert client.post("/api/tasks/test-notification").json()["sent"] is True
-    assert shown == ["Hi, I'm Khushi!"]
+    assert shown == ["Hi, I'm Kubo!"]
 
 
 def test_reminder_days_from_env(monkeypatch):

@@ -1,6 +1,6 @@
-"""Khushi - the assistant's voice.
+"""Kubo - the assistant's voice.
 
-Her briefing is built from rules over the database, not the LLM: it is
+Kubo's briefing is built from rules over the database, not the LLM: it is
 shown on every page load, so it must be instant and must not spend quota.
 """
 
@@ -14,7 +14,7 @@ from sqlmodel import Session, func, select
 from contextos.models import DocStatus, Document, Task, TaskStatus
 from contextos.tasks.service import short_date
 
-NAME = "Khushi"
+NAME = "Kubo"
 
 
 @dataclass

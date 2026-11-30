@@ -1,6 +1,6 @@
-"""The apps and websites Khushi knows how to open, and how to search the web.
+"""The apps and websites Kubo knows how to open, and how to search the web.
 
-This is the allowlist: Khushi can only launch an app listed here. Anything
+This is the allowlist: Kubo can only launch an app listed here. Anything
 not installed falls back to its web version when it has one.
 """
 

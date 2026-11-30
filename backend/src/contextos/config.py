@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     # How to read ambiguous numeric dates like 04/05/2026 found in documents.
     date_order: Literal["DMY", "MDY"] = "DMY"
 
-    # Khushi reminds you this many days before a deadline. Comma-separated.
+    # Kubo reminds you this many days before a deadline. Comma-separated.
     reminder_days: Annotated[list[int], NoDecode] = Field(default_factory=lambda: [5, 3])
     reminders_enabled: bool = True
     reminder_check_minutes: int = 15

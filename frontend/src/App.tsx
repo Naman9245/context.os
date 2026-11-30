@@ -15,7 +15,7 @@ const PLACEHOLDERS = [
     title: 'Progress',
     subtitle: 'How your week went.',
     phase: 'Phase 4',
-    about: "A study timer, a chart of where your hours went, and Khushi's take on your week.",
+    about: "A study timer, a chart of where your hours went, and Kubo's take on your week.",
   },
 ]
 

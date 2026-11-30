@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { KhushiAvatar } from '../components/Khushi'
+import { KuboAvatar } from '../components/Kubo'
 import { ArrowCircle, Card, Notice } from '../components/ui'
 import {
   api,
@@ -118,7 +118,7 @@ export default function Dashboard() {
       api.get<Doc[]>('/files').then(setFiles),
       api.get<Subject[]>('/subjects').then(setSubjects),
       api.get<Task[]>('/tasks').then(setTasks),
-      api.get<Briefing>('/khushi/briefing').then(setBriefing),
+      api.get<Briefing>('/kubo/briefing').then(setBriefing),
     ]).catch((e) => setError(String(e)))
   }, [])
 
@@ -171,12 +171,12 @@ export default function Dashboard() {
                   {briefing?.greeting ?? 'Hello!'}
                 </h2>
               </div>
-              <KhushiAvatar size={52} />
+              <KuboAvatar size={52} />
             </div>
           </Band>
           <Band tone="paper" step={1}>
             <p className="text-xs font-bold tracking-[0.14em] text-stone-500 uppercase">
-              Khushi says
+              Kubo says
             </p>
             <ul className="mt-3 space-y-2 leading-snug">
               {(briefing?.lines ?? []).map((line, i) => (
@@ -262,7 +262,7 @@ export default function Dashboard() {
               </ul>
             ) : (
               <p className="px-5 pb-2 text-sm text-stone-500">
-                Nothing due yet. Deadlines Khushi finds in your files show up here.
+                Nothing due yet. Deadlines Kubo finds in your files show up here.
               </p>
             )}
           </Card>

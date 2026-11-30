@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Khushi for Chrome",
-  "description": "Lets Khushi (ContextOS) reuse her own tab for each site, and open the first result when you say \"open it\".",
+  "name": "Kubo for Chrome",
+  "description": "Lets Kubo (ContextOS) reuse its own tab for each site, and open the first result when you say \"open it\".",
   "version": "0.1.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxseRlJQ2dOYQ/7qjCIO1rZN62OAW7UHbrVbk/07ZDxvN/Qj8n6LQtt5gS1QoL9IAF8CzL3iH6fXmDzOPM46SR7FnZTfxbmcfi11X/C1wIgXermot9EIsY3srJkhT+Gr0b3tgeLPQpQNnaPzuQzGHybhYfLAhQZicNwLNRAngBkw6ty3wv0gZcmT4wE62b3u3SAkZCVuqLpLWylNSibjP+cbQuyFujj2pD3AOERWGygBlNEyb7sObI0WG+iBLdHwaTYGPSRrlBxumJ49Acok08zAG1v7E00kPp1MwQ+zsAjAeuokbGnvOyli1Fw5vGp4Wg9Bq68XRBhgcDvDrg/WiHwIDAQAB",
   "permissions": [

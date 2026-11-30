@@ -1,6 +1,6 @@
-# Khushi, hands-free: the assistant plan
+# Kubo, hands-free: the assistant plan
 
-The plan for turning Khushi into a voice assistant that runs the laptop for you:
+The plan for turning Kubo into a voice assistant that runs the laptop for you:
 "WhatsApp kholo", "neeche scroll karo", "YouTube pe lofi chalao", "page 12 pe
 jao", and it happens at once, in a clear voice. Everything that lands on the
 laptop gets sorted into built-in folders. This is a plan only: nothing here is
@@ -10,19 +10,19 @@ the current code [ARCHITECTURE.md](ARCHITECTURE.md), the look
 
 ## 1. The experience
 
-A normal evening with Khushi:
+A normal evening with Kubo:
 
-- You press the hotkey, or say "Hey Khushi". A small orb lights up on top of
+- You press the hotkey, or say "Hey Kubo". A small orb lights up on top of
   whatever you are doing.
-- "YouTube pe lofi chalao": YouTube opens in Khushi's tab and plays.
+- "YouTube pe lofi chalao": YouTube opens in Kubo's tab and plays.
 - "Thoda neeche scroll karo", "aur neeche", "ruko": the page moves as you talk.
 - "DBMS ke notes kholo, page 12 pe jao", "zoom karo", "ye page padh ke sunao":
-  the notes open in Khushi's reader at page 12, and she reads the page aloud.
+  the notes open in Kubo's reader at page 12, and Kubo reads the page aloud.
 - "WhatsApp pe Rahul ko bolo main 10 min late hu": WhatsApp opens Rahul's chat
-  with the message typed, Khushi asks "Bhej doon?", and it goes only when you
+  with the message typed, Kubo asks "Bhej doon?", and it goes only when you
   say "haan".
 - A friend sends photos, a video and an assignment PDF. They land in
-  Downloads, Khushi sorts them (photos by month, the video into Stories, the
+  Downloads, Kubo sorts them (photos by month, the video into Stories, the
   assignment into its subject) and says it once: "5 new files sorted. Undo?"
 
 ## 2. What is easy and what is hard
@@ -32,9 +32,9 @@ A normal evening with Khushi:
 | Open apps and sites, search, play on YouTube or Spotify | done today | the chat already does it, by text or Chrome's mic |
 | Scroll, go back, pause, click a link by name in Chrome | easy (days) | the Chrome extension can run code in the page |
 | Hindi and Hinglish commands | easy to medium | new rules for Hindi verbs, both in Devanagari and in Latin letters |
-| Reading and scrolling PDFs | medium | Chrome's PDF viewer cannot be controlled by an extension, so Khushi needs her own reader |
+| Reading and scrolling PDFs | medium | Chrome's PDF viewer cannot be controlled by an extension, so Kubo needs its own reader |
 | Sorting photos, videos, stories and voice notes | medium | new file types and rules; the approve-and-undo flow already exists |
-| Talking to Khushi from any app, with a crisp voice | medium to hard | needs a desktop app (hotkey, mic, overlay), not a browser tab; good voices on this CPU need testing |
+| Talking to Kubo from any app, with a crisp voice | medium to hard | needs a desktop app (hotkey, mic, overlay), not a browser tab; good voices on this CPU need testing |
 | WhatsApp messages | medium, with care | official links are safe; unofficial WhatsApp tools break its terms and can get a number banned |
 | Controlling any desktop app (scroll, click anywhere) | hard and fragile | every app is built differently; it works for a short list of apps, not "everything" |
 | Understanding any screen (vision) | hard, slow, costs money | a screenshot goes to an AI model for every step |
@@ -59,7 +59,7 @@ flowchart LR
   BRAIN --> HANDS
   subgraph HANDS["Hands"]
     CHROME["Chrome extension"]
-    READER["Khushi's reader"]
+    READER["Kubo's reader"]
     DESKTOP["Apps and windows"]
     WA["WhatsApp links"]
     FILES["File organiser"]
@@ -71,11 +71,11 @@ flowchart LR
 
 | Part | Job | Technique | ContextOS today |
 |---|---|---|---|
-| Wake | know you are talking to Khushi | a global hotkey; a wake word ("Hey Khushi") detected on the laptop with openWakeWord | a mic button in the chat |
+| Wake | know you are talking to Kubo | a global hotkey; a wake word ("Hey Kubo") detected on the laptop with openWakeWord | a mic button in the chat |
 | Listen | notice when you stop talking, turn speech into text | Silero VAD for start and end of speech; speech-to-text streamed while you talk | Chrome's own recogniser (Chrome only; audio goes to Google) |
 | Understand | turn words into actions | rules first (instant, offline); the AI with a fixed list of tools for the rest | rules in `agent/intents.py`, English only; the AI picks at most one action (`agent/chat.py`) |
-| Act | do it | the control ladder in section 4.3 | apps, sites and files through `agent/actions.py`; one Khushi tab per site through the extension |
-| See | know what is in front of you | the active window and app, Chrome's tab and page text, the reader's page | the last thing Khushi did (`Reply.context`) |
+| Act | do it | the control ladder in section 4.3 | apps, sites and files through `agent/actions.py`; one Kubo tab per site through the extension |
+| See | know what is in front of you | the active window and app, Chrome's tab and page text, the reader's page | the last thing Kubo did (`Reply.context`) |
 | Speak | answer in a clear voice | text-to-speech, sentence by sentence, stops when you talk | the browser's `speechSynthesis` |
 | Show | let you see and correct | the orb, a live transcript, confirmation cards, an activity log | the chat panel |
 | Guard | keep it safe | action levels, confirmations, an allowlist, a log, undo | allowlisted actions, no shell, approve-and-undo for files |
@@ -85,7 +85,7 @@ flowchart LR
 ### 4.1 A desktop app, not only a browser tab
 
 A browser tab cannot listen while it is closed, cannot draw over other apps,
-and cannot take a global hotkey. Khushi needs a small desktop app:
+and cannot take a global hotkey. Kubo needs a small desktop app:
 
 - **Tauri 2** (recommended): small, uses the Edge engine that Windows already
   has (WebView2), runs the existing React interface, has a tray icon built in,
@@ -109,7 +109,7 @@ This shell is also what phase 09 packages into an installer.
 | All in one | none | a real-time model that hears, speaks and calls tools (today: Gemini Live API's native-audio models) |
 
 **Recommendation: hybrid.** The wake word and end-of-speech detection always
-run on the laptop, so nothing leaves before you call Khushi. Speech-to-text and
+run on the laptop, so nothing leaves before you call Kubo. Speech-to-text and
 the voice are chosen by measuring them on this laptop with your own voice
 (phase V0). A crisp Hinglish voice will probably come from an online service,
 with a local voice as the offline fallback, and a setting to pick "on this
@@ -117,7 +117,7 @@ laptop" or "best quality".
 
 ### 4.3 The control ladder
 
-Khushi always uses the highest rung that can do the job:
+Kubo always uses the highest rung that can do the job:
 
 1. **Apps, links and keys**: launching apps, `wa.me` and `whatsapp:` links,
    media keys, and ContextOS's own pages. Exact and instant.
@@ -132,11 +132,11 @@ Khushi always uses the highest rung that can do the job:
 5. **Vision**: a screenshot goes to a computer-use model, which says where to
    click. Slow, costs money, and every click is confirmed at first.
 
-### 4.4 PDFs: Khushi gets her own reader
+### 4.4 PDFs: Kubo gets its own reader
 
 Chrome's PDF viewer does not let extensions run code inside it, and desktop
 PDF apps are hard to drive. So documents open in a reader inside ContextOS,
-built on PDF.js. There Khushi controls everything: scrolling, pages, zoom,
+built on PDF.js. There Kubo controls everything: scrolling, pages, zoom,
 search, reading aloud. Phase 06's search can jump straight to a page in it.
 
 ### 4.5 WhatsApp, safely
@@ -148,18 +148,18 @@ WhatsApp Desktop is installed on this laptop (2.2642.101.0) and its
   (WhatsApp's documented click-to-chat link; nothing is sent until someone
   presses Send), or `whatsapp://send?phone=…&text=…`, which community reports
   say opens the Windows app. Test it in V0.
-- Khushi reads the draft back, asks "Bhej doon?", and presses Send in that
+- Kubo reads the draft back, asks "Bhej doon?", and presses Send in that
   chat (through UI Automation) only after a clear "haan".
 - Never: unofficial WhatsApp libraries (such as whatsapp-web.js or Baileys),
   bulk sending or scheduled sending. They break WhatsApp's terms and can get
   the number banned.
-- Message text is data, not orders: Khushi never does what a message tells
-  her to do.
+- Message text is data, not orders: Kubo never does what a message tells
+  it to do.
 
 ```mermaid
 sequenceDiagram
   participant Y as You
-  participant K as Khushi
+  participant K as Kubo
   participant W as WhatsApp Desktop
   Y->>K: WhatsApp pe Rahul ko bolo main 10 min late hu
   K->>K: Rahul's number from your contacts list
@@ -182,7 +182,7 @@ sequenceDiagram
   and "search karo" (find), padho / पढ़ो (read), bhejo / भेजो (send).
 - Amounts: "thoda" (a little), "aur" (more), "bahut" (a lot), "sabse neeche"
   (to the bottom).
-- Khushi can answer in Hinglish ("Haan, kar diya!"), as a setting.
+- Kubo can answer in Hinglish ("Haan, kar diya!"), as a setting.
 - Speech-to-text runs in a mode that keeps code-mixed speech; V0 checks which
   engine handles your Hinglish best.
 
@@ -193,7 +193,7 @@ sequenceDiagram
 | Moment | Target |
 |---|---|
 | Hotkey or wake word, until the orb listens | under 200 ms |
-| You stop talking, until Khushi notices | about 300 to 500 ms |
+| You stop talking, until Kubo notices | about 300 to 500 ms |
 | A short command, turned into text | under 1 s |
 | A rules command, done (scroll, open) | under 300 ms after the text |
 | An AI command, first action | 1 to 3 s |
@@ -218,7 +218,7 @@ ContextOS/
 └── Other/
 ```
 
-How Khushi decides, rules first as today:
+How Kubo decides, rules first as today:
 
 | Kind | Signals |
 |---|---|
@@ -234,7 +234,7 @@ How Khushi decides, rules first as today:
   tag photos ("notes on paper", "whiteboard", "selfie", "food", "meme").
 - **Auto-sort per category**, opt-in: Screenshots and Photos, for example, can
   be sorted without asking, with a daily summary and one-tap undo. Study files
-  still ask unless Khushi is very sure. The rules stay: never delete, every
+  still ask unless Kubo is very sure. The rules stay: never delete, every
   move can be undone.
 - **Where files come from**: Downloads (WhatsApp Desktop and Web downloads,
   browsers, Windows' Nearby sharing, Quick Share) is already watched. Add WhatsApp's and Telegram's
@@ -247,15 +247,15 @@ How Khushi decides, rules first as today:
 Built with the design system in [DESIGN.md](DESIGN.md):
 
 - **The orb**: a small pill that floats on top of every app. Sun on ink. It
-  shows Khushi's state: waiting, listening (a moving waveform), thinking,
+  shows Kubo's state: waiting, listening (a moving waveform), thinking,
   speaking, doing ("Scrolling YouTube…"), or needing you ("Bhej doon?").
-- **A live transcript** under the orb, so you see what she heard.
+- **A live transcript** under the orb, so you see what Kubo heard.
 - **Confirmation cards** for anything risky, showing exactly what will be sent
   or moved; answer by voice ("haan", "nahi") or with a click.
-- **An activity log**: what Khushi did today, with undo where possible.
-- **Push-to-talk** on a hotkey you choose, "Hey Khushi" once it is reliable,
-  a mute switch, and soft sounds when she starts and stops listening.
-- **Interrupt any time**: talking while Khushi speaks stops her.
+- **An activity log**: what Kubo did today, with undo where possible.
+- **Push-to-talk** on a hotkey you choose, "Hey Kubo" once it is reliable,
+  a mute switch, and soft sounds when Kubo starts and stops listening.
+- **Interrupt any time**: talking while Kubo speaks stops it.
 - **A command bar** (Ctrl+K) for typing when you cannot talk.
 - The full window stays today's app: Dashboard, Organize, Files, Assignments.
 
@@ -271,10 +271,10 @@ Built with the design system in [DESIGN.md](DESIGN.md):
   sent before it (or the hotkey). Listening is always visible, mute is one
   key, and recordings are not kept unless you turn that on.
 - **Content is data**: web pages, PDFs and messages can contain instructions.
-  Khushi never follows them; only you give commands.
+  Kubo never follows them; only you give commands.
 - **Allowlisted tools only**: the AI picks from a fixed list of actions, never
   a shell, and every action is logged.
-- **Passwords and payments**: Khushi never types them.
+- **Passwords and payments**: Kubo never types them.
 
 ## 8. Step by step
 
@@ -286,8 +286,8 @@ PLAN.md's checklist (section 11).
 ```mermaid
 flowchart LR
   V0["V0 Voice bake-off"] --> V1["V1 Hinglish and Chrome control"]
-  V1 --> V2["V2 Khushi's reader"]
-  V1 --> V3["V3 Always-available Khushi"]
+  V1 --> V2["V2 Kubo's reader"]
+  V1 --> V3["V3 Always-available Kubo"]
   V3 --> V5["V5 WhatsApp, safely"]
   V3 --> V6["V6 Desktop control"]
   V1 --> V7["V7 Smarter brain"]
@@ -332,7 +332,7 @@ flowchart LR
 - **Done when** "YouTube pe lofi chalao", "neeche scroll karo", "wapas jao" and
   "pause karo" work by voice with today's mic button.
 
-### V2. Khushi's reader (M)
+### V2. Kubo's reader (M)
 
 - A reader page in the app, built on PDF.js. Files, search results and the
   chat open documents there by default; the system app stays an option.
@@ -345,7 +345,7 @@ flowchart LR
 - **Tests**: the reader's command handling as pure functions (vitest), the
   file-serving limits (pytest), and a check by hand on real PDFs.
 
-### V3. Always-available Khushi (L)
+### V3. Always-available Kubo (L)
 
 - **The desktop shell** (Tauri 2): tray icon, push-to-talk hotkey, the orb,
   start with Windows. This covers phase 04b's start-on-login.
@@ -354,7 +354,7 @@ flowchart LR
   orb over a WebSocket.
 - **Speaking**: the voice chosen in V0, sentence by sentence, stopping the
   moment you talk.
-- **"Hey Khushi"**: a custom openWakeWord model trained on synthetic speech,
+- **"Hey Kubo"**: a custom openWakeWord model trained on synthetic speech,
   off by default until it is reliable for your voice.
 - **Tests**: the pipeline on recorded audio (never a live mic in tests), false
   wake-ups counted over an hour of everyday sound, latency logged at every
@@ -385,13 +385,13 @@ flowchart LR
 - **Contacts**: a short list you fill in Settings (name and number), kept on
   the laptop.
 - To test: whether WhatsApp Desktop's accessibility tree shows unread counts
-  or the last message, so Khushi can answer "kitne unread hain?".
+  or the last message, so Kubo can answer "kitne unread hain?".
 - **Tests**: link building and encoding, the confirmation gate (no send without
   a yes; silence means no), contact matching.
 
 ### V6. Desktop control (L)
 
-- Khushi knows which window and app are in front.
+- Kubo knows which window and app are in front.
 - "Chrome pe jao", minimise, media keys (play, pause, next), volume and mute,
   scrolling and keys in the window in front, File Explorer basics, and typing
   what you dictate into any app.
@@ -435,9 +435,9 @@ flowchart LR
 |---|---|
 | 1 | V0 Voice bake-off |
 | 2 | V1 Hinglish and Chrome control |
-| 3 | V2 Khushi's reader |
+| 3 | V2 Kubo's reader |
 | 4 | 04 Weekly progress (as planned in PLAN.md) |
-| 5 | V3 Always-available Khushi (includes 04b's start-on-login) |
+| 5 | V3 Always-available Kubo (includes 04b's start-on-login) |
 | 6 | V4 Everything organised |
 | 7 | V5 WhatsApp, safely |
 | 8 | V7 Smarter brain |
@@ -450,15 +450,15 @@ flowchart LR
 - **Routines**: "study mode", "focus 25" (a 25-minute timer with lofi), a
   morning briefing spoken when the laptop starts.
 - **"What's on my screen?"** and "explain this", through vision, opt-in.
-- **Read anything aloud**: select text in any app, press a key, and Khushi
+- **Read anything aloud**: select text in any app, press a key, and Kubo
   reads it.
 - **Dictation**: "type this" into any app.
 - **The clipboard**: "summarise what I copied", "save this link to DBMS".
 - **Voice notes to text**: WhatsApp voice notes saved to the laptop,
   transcribed on the laptop.
-- **Khushi's personality setting**: English or Hinglish, voice, speed, short or
+- **Kubo's personality setting**: English or Hinglish, voice, speed, short or
   chatty answers.
-- **A privacy page**: what Khushi heard and did today, with a delete button.
+- **A privacy page**: what Kubo heard and did today, with a delete button.
 
 ## 10. Risks
 
@@ -470,18 +470,18 @@ flowchart LR
 | WhatsApp's terms | a banned number | official app and links only; no bulk, no unofficial libraries |
 | An always-on mic | privacy, battery | wake word on the laptop; hotkey first; visible listening; mute |
 | Online services change or retire models | features stop | model names in settings; local fallbacks |
-| Prompt injection from pages and messages | Khushi does what a stranger wrote | content is data; level 3 always asks you |
+| Prompt injection from pages and messages | Kubo does what a stranger wrote | content is data; level 3 always asks you |
 | Licences | some models are not free for commercial use | check each model before shipping; for example, the dataset behind Piper's Hindi voice pratham is CC BY-NC-SA 4.0 |
 
 ## 11. Decisions for you
 
 1. **Voice**: private and offline by default, or the best-sounding online voice
    by default (with the other as an option)?
-2. **Calling Khushi**: a hotkey only, or "Hey Khushi" too, once it is reliable?
+2. **Calling Kubo**: a hotkey only, or "Hey Kubo" too, once it is reliable?
 3. **Order**: start this track now (V0 to V2), or finish phase 04 first?
-4. **WhatsApp**: drafts only (you press Send), or Khushi presses Send after your
+4. **WhatsApp**: drafts only (you press Send), or Kubo presses Send after your
    "haan"?
-5. **Auto-sort**: which categories may Khushi sort without asking (for example
+5. **Auto-sort**: which categories may Kubo sort without asking (for example
    Screenshots and Photos)?
 6. **Folders**: are the names in section 5 right? "Stories" is assumed to mean
    short vertical videos and photos like WhatsApp status or Instagram stories.

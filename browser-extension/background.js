@@ -1,7 +1,7 @@
-// Keeps a connection to ContextOS on this laptop and opens links in Khushi's tabs.
+// Keeps a connection to ContextOS on this laptop and opens links in Kubo's tabs.
 // Only talks to 127.0.0.1:8000. ContextOS only accepts this extension's ID.
 
-import { openFirstResult, openInKhushiTab } from './khushi.js'
+import { openFirstResult, openInKuboTab } from './kubo.js'
 
 const SERVER = 'ws://127.0.0.1:8000/api/browser/ws'
 let socket = null
@@ -28,7 +28,7 @@ function connect() {
     }
     let run = null
     if (msg.type === 'open' && /^https?:\/\//.test(msg.url)) {
-      run = async () => ({ ok: true, ...(await openInKhushiTab(chrome, msg.url, msg.site)) })
+      run = async () => ({ ok: true, ...(await openInKuboTab(chrome, msg.url, msg.site)) })
     } else if (msg.type === 'open_first') {
       run = () => openFirstResult(chrome, msg.site)
     }
@@ -49,6 +49,7 @@ function connect() {
 // minute in case ContextOS was started after Chrome.
 chrome.runtime.onStartup.addListener(connect)
 chrome.runtime.onInstalled.addListener(connect)
-chrome.alarms.create('khushi-reconnect', { periodInMinutes: 1 })
-chrome.alarms.onAlarm.addListener((alarm) => alarm.name === 'khushi-reconnect' && connect())
+chrome.alarms.clear('khushi-reconnect') // the alarm's name before the rename
+chrome.alarms.create('kubo-reconnect', { periodInMinutes: 1 })
+chrome.alarms.onAlarm.addListener((alarm) => alarm.name === 'kubo-reconnect' && connect())
 connect()

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MicIcon, SpeakerIcon, SpeakerOffIcon, StopIcon } from './icons'
-import { KhushiAvatar } from './Khushi'
+import { KuboAvatar } from './Kubo'
 import { Badge, SubjectDot } from './ui'
 import { api, type ChatExchange, type ChatMessage } from '../lib/api'
 import { dueIn, formatDue, typeLabel } from '../lib/labels'
@@ -26,7 +26,7 @@ const STARTERS = [
   'What can you do?',
 ]
 
-/** The conversation with Khushi. Used full-page (/chat) and in the floating panel. */
+/** The conversation with Kubo. Used full-page (/chat) and in the floating panel. */
 export default function ChatPanel({ compact = false }: { compact?: boolean }) {
   const [messages, setMessages] = useState<ChatMessage[] | null>(null)
   const [text, setText] = useState('')
@@ -40,7 +40,7 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
   const input = useRef<HTMLTextAreaElement>(null)
   const listener = useRef<Listener | null>(null)
 
-  // Closing the panel or leaving the page silences Khushi and the mic.
+  // Closing the panel or leaving the page silences Kubo and the mic.
   useEffect(
     () => () => {
       stopSpeaking()
@@ -175,9 +175,9 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
       <div className={`min-h-0 flex-1 space-y-4 overflow-y-auto ${compact ? 'p-3' : 'pb-4'}`}>
         {messages?.length === 0 && (
           <div className="flex gap-3">
-            <KhushiAvatar size={compact ? 32 : 40} />
+            <KuboAvatar size={compact ? 32 : 40} />
             <div className="rounded-2xl rounded-tl-sm border border-stone-200 bg-stone-50 px-4 py-3 text-sm dark:border-stone-800 dark:bg-stone-900">
-              <p className="font-medium">Hi! I'm Khushi.</p>
+              <p className="font-medium">Hi! I'm Kubo.</p>
               <p className="mt-1 text-stone-600 dark:text-stone-400">
                 I can sort your files, keep track of assignments, open apps, search the web and
                 play music. Try one of these, or just ask me something.
@@ -193,7 +193,7 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
               </div>
             </div>
           ) : (
-            <KhushiMessage
+            <KuboMessage
               key={m.id}
               m={m}
               compact={compact}
@@ -204,9 +204,9 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
         )}
         {sending && (
           <div className="flex items-center gap-3">
-            <KhushiAvatar size={compact ? 32 : 40} />
+            <KuboAvatar size={compact ? 32 : 40} />
             <span className="text-sm text-stone-500">
-              Khushi is thinking<span className="animate-pulse">…</span>
+              Kubo is thinking<span className="animate-pulse">…</span>
             </span>
           </div>
         )}
@@ -215,7 +215,7 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
       </div>
 
       {/* Quick replies: the latest suggestions, or starters on an empty chat. */}
-      {!sending && (messages?.length === 0 || (last?.role === 'khushi' && last.suggestions.length > 0)) && (
+      {!sending && (messages?.length === 0 || (last?.role === 'kubo' && last.suggestions.length > 0)) && (
         <div className={`flex flex-wrap gap-2 ${compact ? 'px-3 pb-2' : 'pb-3'}`}>
           {(messages?.length === 0 ? STARTERS : last!.suggestions).map((s) => (
             <button
@@ -254,9 +254,9 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
               if (voice.speak) stopSpeaking()
               setVoice({ speak: !voice.speak })
             }}
-            aria-label={voice.speak ? 'Mute Khushi' : 'Let Khushi speak'}
+            aria-label={voice.speak ? 'Mute Kubo' : 'Let Kubo speak'}
             aria-pressed={voice.speak}
-            title={voice.speak ? 'Khushi speaks her replies (click to mute)' : 'Khushi is muted'}
+            title={voice.speak ? 'Kubo reads replies aloud (click to mute)' : 'Kubo is muted'}
             className={`rounded-full p-2 ${voice.speak ? 'text-accent' : 'text-stone-400'} hover:bg-stone-100 dark:hover:bg-stone-800`}
           >
             {voice.speak ? <SpeakerIcon /> : <SpeakerOffIcon />}
@@ -276,8 +276,8 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
               send(text)
             }
           }}
-          placeholder={listening ? 'Listening… tap stop when you are done' : 'Ask Khushi anything…'}
-          aria-label="Message Khushi"
+          placeholder={listening ? 'Listening… tap stop when you are done' : 'Ask Kubo anything…'}
+          aria-label="Message Kubo"
           className={`focus:border-accent min-w-0 flex-1 resize-none rounded-2xl border bg-stone-50 px-4 py-2 text-sm leading-5 outline-none dark:bg-stone-950 ${listening ? 'border-red-400' : 'border-stone-300 dark:border-stone-700'}`}
         />
         {canListen() && (
@@ -285,9 +285,9 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
             type="button"
             onClick={toggleMic}
             disabled={sending}
-            aria-label={listening ? 'Stop listening' : 'Talk to Khushi'}
+            aria-label={listening ? 'Stop listening' : 'Talk to Kubo'}
             aria-pressed={listening}
-            title={listening ? 'Stop listening (your words stay in the box)' : 'Talk to Khushi'}
+            title={listening ? 'Stop listening (your words stay in the box)' : 'Talk to Kubo'}
             className={`rounded-full p-2 disabled:opacity-50 ${listening ? 'bg-red-500 text-white hover:bg-red-600' : 'text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800'}`}
           >
             {listening ? <StopIcon /> : <MicIcon />}
@@ -315,7 +315,7 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
   )
 }
 
-function KhushiMessage({
+function KuboMessage({
   m,
   compact,
   speaking,
@@ -329,7 +329,7 @@ function KhushiMessage({
   return (
     <div className="flex gap-3">
       <div className={speaking ? 'animate-pulse' : ''}>
-        <KhushiAvatar size={compact ? 32 : 40} />
+        <KuboAvatar size={compact ? 32 : 40} />
       </div>
       <div className="min-w-0 max-w-[90%] space-y-2">
         <div className="group flex items-start gap-1">

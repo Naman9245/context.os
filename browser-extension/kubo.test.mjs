@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { firstResult, openFirstResult, openInKhushiTab, siteOf } from './khushi.js'
+import { firstResult, openFirstResult, openInKuboTab, siteOf } from './kubo.js'
 
 const cases = JSON.parse(readFileSync(new URL('./site-cases.json', import.meta.url)))
 
@@ -52,44 +52,44 @@ function fakeChrome() {
   return fake
 }
 
-test('the second YouTube request reuses Khushi\'s YouTube tab', async () => {
+test('the second YouTube request reuses Kubo\'s YouTube tab', async () => {
   const chrome = fakeChrome()
-  const first = await openInKhushiTab(chrome, 'https://www.youtube.com', 'youtube.com')
-  const second = await openInKhushiTab(chrome,
+  const first = await openInKuboTab(chrome, 'https://www.youtube.com', 'youtube.com')
+  const second = await openInKuboTab(chrome,
     'https://www.youtube.com/results?search_query=carryminati', 'youtube.com')
   assert.equal(first.reused, false)
   assert.deepEqual(second, { reused: true, tabId: first.tabId })
   assert.deepEqual(chrome.calls.map((c) => c[0]), ['create', 'update'])
 })
 
-test('each site gets its own Khushi tab', async () => {
+test('each site gets its own Kubo tab', async () => {
   const chrome = fakeChrome()
-  const yt = await openInKhushiTab(chrome, 'https://www.youtube.com', 'youtube.com')
-  const wiki = await openInKhushiTab(chrome, 'https://en.wikipedia.org/wiki/X', 'wikipedia.org')
+  const yt = await openInKuboTab(chrome, 'https://www.youtube.com', 'youtube.com')
+  const wiki = await openInKuboTab(chrome, 'https://en.wikipedia.org/wiki/X', 'wikipedia.org')
   assert.notEqual(yt.tabId, wiki.tabId)
 })
 
-test('a tab you took to another site is yours: Khushi opens a new one', async () => {
+test('a tab you took to another site is yours: Kubo opens a new one', async () => {
   const chrome = fakeChrome()
-  const first = await openInKhushiTab(chrome, 'https://www.youtube.com', 'youtube.com')
+  const first = await openInKuboTab(chrome, 'https://www.youtube.com', 'youtube.com')
   chrome.open.get(first.tabId).url = 'https://mail.google.com/' // you went to Gmail in it
-  const again = await openInKhushiTab(chrome, 'https://www.youtube.com/results?q=x', 'youtube.com')
+  const again = await openInKuboTab(chrome, 'https://www.youtube.com/results?q=x', 'youtube.com')
   assert.equal(again.reused, false)
   assert.notEqual(again.tabId, first.tabId)
   assert.equal(chrome.open.get(first.tabId).url, 'https://mail.google.com/') // left alone
 })
 
-test('a closed Khushi tab is replaced by a new one', async () => {
+test('a closed Kubo tab is replaced by a new one', async () => {
   const chrome = fakeChrome()
-  const first = await openInKhushiTab(chrome, 'https://www.youtube.com', 'youtube.com')
+  const first = await openInKuboTab(chrome, 'https://www.youtube.com', 'youtube.com')
   chrome.open.delete(first.tabId) // you closed it
-  const again = await openInKhushiTab(chrome, 'https://www.youtube.com', 'youtube.com')
+  const again = await openInKuboTab(chrome, 'https://www.youtube.com', 'youtube.com')
   assert.equal(again.reused, false)
 })
 
-test('"open it" opens the first result in Khushi\'s tab', async () => {
+test('"open it" opens the first result in Kubo\'s tab', async () => {
   const chrome = fakeChrome()
-  const { tabId } = await openInKhushiTab(chrome,
+  const { tabId } = await openInKuboTab(chrome,
     'https://www.youtube.com/results?search_query=carryminati', 'youtube.com')
   chrome.found = { url: 'https://www.youtube.com/watch?v=abc', title: 'PODCAST OF THE DECADE' }
   const result = await openFirstResult(chrome, 'youtube.com')
@@ -100,7 +100,7 @@ test('"open it" opens the first result in Khushi\'s tab', async () => {
 
 test('"open it" never touches a tab that moved to another site', async () => {
   const chrome = fakeChrome()
-  const { tabId } = await openInKhushiTab(chrome, 'https://www.youtube.com/results?q=x',
+  const { tabId } = await openInKuboTab(chrome, 'https://www.youtube.com/results?q=x',
     'youtube.com')
   chrome.open.get(tabId).url = 'https://mail.google.com/'
   chrome.found = { url: 'https://www.youtube.com/watch?v=abc', title: 'x' }
@@ -109,10 +109,10 @@ test('"open it" never touches a tab that moved to another site', async () => {
   assert.equal(chrome.open.get(tabId).url, 'https://mail.google.com/')
 })
 
-test('"open it" with no Khushi tab, or no results, says so', async () => {
+test('"open it" with no Kubo tab, or no results, says so', async () => {
   const chrome = fakeChrome()
   assert.equal((await openFirstResult(chrome, 'youtube.com')).ok, false)
-  await openInKhushiTab(chrome, 'https://www.youtube.com/results?q=x', 'youtube.com')
+  await openInKuboTab(chrome, 'https://www.youtube.com/results?q=x', 'youtube.com')
   chrome.found = null
   assert.deepEqual(await openFirstResult(chrome, 'youtube.com', { tries: 3, every: 0 }),
     { ok: false, error: 'no results on the page' })
@@ -132,7 +132,7 @@ function withPage(selectors, path, fn) {
 
 test('"open it" waits for a page that is still loading', async () => {
   const chrome = fakeChrome()
-  const { tabId } = await openInKhushiTab(chrome, 'https://www.youtube.com/results?q=x',
+  const { tabId } = await openInKuboTab(chrome, 'https://www.youtube.com/results?q=x',
     'youtube.com')
   chrome.open.get(tabId).status = 'loading'
   chrome.found = { url: 'https://www.youtube.com/watch?v=abc', title: 'First video' }

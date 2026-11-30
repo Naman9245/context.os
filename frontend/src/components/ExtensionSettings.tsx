@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Badge, Card } from './ui'
 import { api, type Health } from '../lib/api'
 
-/** Status and install steps for the "Khushi for Chrome" extension. */
+/** Status and install steps for the "Kubo for Chrome" extension. */
 export default function ExtensionSettings({ initial }: { initial: Health }) {
   const [health, setHealth] = useState(initial)
 
@@ -15,12 +15,12 @@ export default function ExtensionSettings({ initial }: { initial: Health }) {
 
   return (
     <section>
-      <h2 className="font-semibold">Khushi for Chrome</h2>
+      <h2 className="font-semibold">Kubo for Chrome</h2>
       <p className="mb-3 text-sm text-stone-500">
-        Khushi can't see inside Chrome on her own. With this extension she keeps one tab per
+        Kubo can't see inside Chrome on its own. With this extension it keeps one tab per
         site and reuses it ("open YouTube", then "search carryminati", stays in the same tab),
-        and she can open the first result when you say "open it" or "play the first video".
-        She never touches tabs you opened yourself.
+        and it can open the first result when you say "open it" or "play the first video".
+        It never touches tabs you opened yourself.
       </p>
       <Card>
         <div className="flex items-center gap-2 text-sm">

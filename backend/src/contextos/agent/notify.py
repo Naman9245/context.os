@@ -1,4 +1,4 @@
-"""Desktop notifications - the way Khushi taps you on the shoulder."""
+"""Desktop notifications - the way Kubo taps you on the shoulder."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sys
 
 log = logging.getLogger(__name__)
 
-APP_NAME = "Khushi"
+APP_NAME = "Kubo"
 
 
 def notifications_available() -> bool:

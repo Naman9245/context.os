@@ -1,4 +1,4 @@
-"""Assignment and deadline bookkeeping shared by the scanner, the API and Khushi."""
+"""Assignment and deadline bookkeeping shared by the scanner, the API and Kubo."""
 
 from __future__ import annotations
 

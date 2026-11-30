@@ -1,4 +1,4 @@
-// Khushi's voice: speaking (speechSynthesis) and listening (SpeechRecognition).
+// Kubo's voice: speaking (speechSynthesis) and listening (SpeechRecognition).
 // Both are built into the browser, so nothing is downloaded or installed.
 // Listening works in Google Chrome, which sends the audio to Google to transcribe.
 
@@ -8,7 +8,7 @@ import { dueIn } from './labels'
 // -- settings (per browser) ----------------------------------------------------
 
 export type VoiceSettings = {
-  speak: boolean // read Khushi's replies aloud
+  speak: boolean // read Kubo's replies aloud
   voiceName: string | null // null = pick automatically
   rate: number // 0.7 - 1.4
   listenLang: string // speech recognition language
@@ -78,7 +78,7 @@ export function getVoices(): Promise<SpeechSynthesisVoice[]> {
 
 type VoiceLike = { name: string; lang: string; localService?: boolean }
 
-/** Khushi's default voice: Indian English if there is one, else a female English voice. */
+/** Kubo's default voice: Indian English if there is one, else a female English voice. */
 export function pickVoice<V extends VoiceLike>(voices: V[], preferred: string | null): V | null {
   if (preferred) {
     const exact = voices.find((v) => v.name === preferred)
@@ -92,7 +92,8 @@ export function pickVoice<V extends VoiceLike>(voices: V[], preferred: string | 
     if (/female|woman|heera|veena|neerja|zira|samantha|serena|karen/.test(name)) s += 3
     if (name.includes('google')) s += 2 // Chrome's online voices sound far better than espeak
     if (/uk english female|en-gb/.test(name + v.lang.toLowerCase())) s += 1
-    // Khushi is a she: skip voices known to be male.
+    // The default stays the female voice it was before the rename (docs/KUBO.md):
+    // skip voices known to be male.
     if ((/male\b/.test(name) && !name.includes('female')) || /ravi|prabhat|david|mark|daniel/.test(name)) s -= 4
     return s
   }
@@ -130,7 +131,7 @@ export function chunk(text: string, max = 180): string[] {
   return out
 }
 
-/** What Khushi says for a message: its text, plus the first few task/file cards. */
+/** What Kubo says for a message: its text, plus the first few task/file cards. */
 export function spokenText(m: Pick<ChatMessage, 'text' | 'tasks' | 'files'>): string {
   const parts = [m.text]
   const tasks = m.tasks.slice(0, 3).map((t) => {
@@ -155,7 +156,7 @@ export function spokenText(m: Pick<ChatMessage, 'text' | 'tasks' | 'files'>): st
 
 let speakingId = 0
 
-/** Say `text` in Khushi's voice. Calling again interrupts what she was saying. */
+/** Say `text` in Kubo's voice. Calling again interrupts what Kubo was saying. */
 export async function speak(
   text: string,
   settings: VoiceSettings,
@@ -331,7 +332,7 @@ export function listen(opts: {
     }
   }
 
-  stopSpeaking() // don't let Khushi talk over you
+  stopSpeaking() // don't let Kubo talk over you
   begin()
 
   // Between Chrome stopping and our restart there is no session to stop.

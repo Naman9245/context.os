@@ -45,7 +45,7 @@ class TaskSource(StrEnum):
 
 class TaskStatus(StrEnum):
     # Found in a document and waiting for the user: either a deadline to confirm,
-    # or (due_at empty) an assignment Khushi could not find a deadline for.
+    # or (due_at empty) an assignment Kubo could not find a deadline for.
     suggested = "suggested"
     todo = "todo"
     done = "done"
@@ -156,11 +156,11 @@ class Setting(SQLModel, table=True):
 
 
 class ChatMessage(SQLModel, table=True):
-    """One message in the conversation with Khushi."""
+    """One message in the conversation with Kubo."""
 
     id: int | None = Field(default=None, primary_key=True)
-    role: str  # "user" | "khushi"
+    role: str  # "user" | "kubo"
     text: str
-    # Khushi's extras: actions taken, task/file ids to show as cards, suggestions.
+    # Kubo's extras: actions taken, task/file ids to show as cards, suggestions.
     payload: dict | None = Field(default=None, sa_column=Column(JSON))
     created_at: datetime = Field(default_factory=utcnow, index=True)

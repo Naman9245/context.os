@@ -10,12 +10,12 @@ its design, its tests and what "done" means. How the current code works is in
 |---|---|---|---|
 | Files everywhere | hundreds of PDFs in Downloads named `Module3_final(2).pdf`, `CamScanner 10-14-2026.pdf`, WhatsApp images; the night before an exam the notes cannot be found | reads every file and sorts it into `Semester / Subject / Type`, with approval and undo | done (phases 00-02) |
 | Deadlines hidden inside files | "last date of submission" on page one of an assignment sheet or a notice | finds dates next to deadline words, suggests them, and asks when an assignment has none | done (03) |
-| No single list of what is due | deadlines spread over notices, sheets, chats and memory | one Assignments page, soonest first, and Khushi's briefing | done (03); more sources in 08 |
+| No single list of what is due | deadlines spread over notices, sheets, chats and memory | one Assignments page, soonest first, and Kubo's briefing | done (03); more sources in 08 |
 | Getting started | a big assignment feels too big to begin | a to-do list of small steps written from the sheet's own questions | done (03) |
 | Remembering too late | the deadline comes back to mind the night before | reminders 5 and 3 days before, with progress on the steps | done (03) |
 | Not knowing where the time went | busy all week, little done | study timer, weekly chart, an honest summary | phase 04 |
-| Switching between apps | opening YouTube, Spotify, Classroom and notes one by one | ask Khushi by text or voice: "open my OS notes", "play lofi" | done (05, 05b) |
-| Doing everything by hand | scrolling, opening WhatsApp, finding page 12 of a PDF, sorting what friends send | talk to the laptop in Hinglish: Khushi scrolls, opens, plays, drafts messages, and sorts new files into built-in folders | planned: [ASSISTANT.md](ASSISTANT.md) |
+| Switching between apps | opening YouTube, Spotify, Classroom and notes one by one | ask Kubo by text or voice: "open my OS notes", "play lofi" | done (05, 05b) |
+| Doing everything by hand | scrolling, opening WhatsApp, finding page 12 of a PDF, sorting what friends send | talk to the laptop in Hinglish: Kubo scrolls, opens, plays, drafts messages, and sorts new files into built-in folders | planned: [ASSISTANT.md](ASSISTANT.md) |
 | Finding one answer in the notes | scrolling through ten PDFs for one definition | search inside every file, with the page; questions answered from the notes | phase 06 |
 | Exam preparation | which topics matter, which questions repeat, how much is left | exam countdown, past-paper analysis, a revision plan | phase 07 |
 | It has to run without fuss | starting a server by hand every day | starts with the laptop on Windows and Linux; one-click install | phases 04b, 09 |
@@ -29,9 +29,9 @@ its design, its tests and what "done" means. How the current code works is in
 | 00 Scaffold | FastAPI, SQLite tables, `contextos serve`, React shell | done |
 | 01 AI layer | Gemini and Groq over HTTP, JSON mode, rate limits, cache, model chains | done |
 | 02 File organiser | scan, read (PDF, OCR, Word, PowerPoint), classify, plan, move, undo, folder watcher | done |
-| 03 Assignments and reminders | tasks from files, Khushi's questions, to-do steps, reminders, briefing | done |
+| 03 Assignments and reminders | tasks from files, Kubo's questions, to-do steps, reminders, briefing | done |
 | 04 Weekly progress | study timer, weekly chart, summary | **next**, designed in section 4 |
-| 05 Khushi chat and local actions | rules-first commands, AI fallback, allowlisted actions, Chrome extension | done |
+| 05 Kubo chat and local actions | rules-first commands, AI fallback, allowlisted actions, Chrome extension | done |
 | 05b Voice | spoken replies, Chrome mic | done |
 | 04b, 06-09 | always on, notes search, exam mode, more inboxes, packaging | planned in sections 5-9 |
 
@@ -60,11 +60,10 @@ Chrome and PDFs, an always-available desktop app, sorting photos and videos,
 WhatsApp) is planned in [ASSISTANT.md](ASSISTANT.md). Its section 8 proposes
 V0 to V2 before phase 04; that is decision 7 in section 13.
 
-The assistant is being renamed **Kubo** (a TV-headed robot mascot), and the app
-gets a robot theme: the Claude app's layout in Kubo's colours, with a pixel Kubo
-on the message box. Both are designed in [KUBO.md](KUBO.md), which has a
-seven-step build plan that starts with the rename. When to do it is decision 8
-in section 13.
+The assistant was renamed **Kubo** (a TV-headed robot mascot) on 30 November
+2026, and the app is getting a robot theme: the Claude app's layout in Kubo's
+colours, with a pixel Kubo on the message box. Both are designed in
+[KUBO.md](KUBO.md); the rename is done and the theme is being built.
 
 ```mermaid
 flowchart LR
@@ -86,7 +85,7 @@ spending AI quota unless they ask.
 - "I studied CN for an hour and a half yesterday": log a forgotten session.
 - See the week: minutes per day by subject, assignments finished, files
   organised, the streak.
-- "How was my week?": a short summary. "Ask Khushi" for a fuller one from the
+- "How was my week?": a short summary. "Ask Kubo" for a fuller one from the
   AI.
 
 ### Data
@@ -151,7 +150,7 @@ New setting: `STUDY_SESSION_MAX_HOURS`, default 4.
   next step. Any failure falls back to the rules summary with a short note. An
   identical week costs nothing twice (the AI cache).
 - The wording encourages and never shames, in the rules and in the prompt.
-- Khushi's briefing gets one rules line, such as "You've studied 3 h 20 min this
+- Kubo's briefing gets one rules line, such as "You've studied 3 h 20 min this
   week".
 
 ### API (`api/progress.py`, under `/api/progress`)
@@ -167,7 +166,7 @@ New setting: `STUDY_SESSION_MAX_HOURS`, default 4.
 | `GET /week?start=YYYY-MM-DD` | the week's numbers and the rules summary (this week by default) |
 | `POST /summary?start=YYYY-MM-DD` | the AI summary, falling back to the rules summary |
 
-### Khushi
+### Kubo
 
 Rules first, every pattern case-insensitive (the existing test checks it):
 "start studying DBMS", "start a 25 minute timer for OS", "stop the timer",
@@ -187,11 +186,11 @@ allowlist (`ChatPlan.action`) as `start_timer`, `stop_timer` and `week_stats`.
     day, one colour per subject, with previous and next week buttons;
   - the numbers: study time against last week, assignments finished, files
     organised, the streak;
-  - the summary card with an "Ask Khushi" button;
+  - the summary card with an "Ask Kubo" button;
   - the week's sessions, with edit and delete.
 - While a session runs, a small timer pill shows in the header of every page.
 - The Dashboard gets a "This week" card linking to `/progress`.
-- When a countdown ends and the page is open, Khushi says so (voice if on). The
+- When a countdown ends and the page is open, Kubo says so (voice if on). The
   server closes the session either way.
 
 ### Tests
@@ -220,7 +219,7 @@ All must pass on Windows and Linux.
 - By hand: start a 1-minute countdown, reload the page halfway (the timer
   carries on), restart the server halfway (still running), let it finish
   (closed at 1 minute), see the chart update; with `LLM_PROVIDER=none` the
-  summary still works; with a key the "Ask Khushi" button works.
+  summary still works; with a key the "Ask Kubo" button works.
 
 **Done when** all of the above passes, `/progress` no longer says "coming
 soon", CLAUDE.md's phase table says 04 is done, ARCHITECTURE.md lists the new
@@ -302,7 +301,7 @@ the page.
   Opening a result serves the PDF from the library through the API, so
   Chrome's viewer can jump to `#page=N`. A file opened through the operating
   system cannot be told a page.
-- Khushi: "find normalisation in my DBMS notes" shows results as file cards
+- Kubo: "find normalisation in my DBMS notes" shows results as file cards
   with page numbers; "open it" opens the first one at its page.
 - Nothing leaves the laptop.
 
@@ -316,7 +315,7 @@ the page.
   compared with NumPy: a student's library is thousands of passages, not
   millions.
 - The best few passages go to the AI with "answer only from these, cite the file
-  and page, say so when they do not answer it". Without the AI, Khushi shows the
+  and page, say so when they do not answer it". Without the AI, Kubo shows the
   passages themselves.
 - **A privacy decision**: this sends whole passages of notes to the AI, far more
   than `LLM_SNIPPET_CHARS`. It needs its own off-by-default setting, explained
@@ -347,7 +346,7 @@ Needs phases 04 and 06.
   Marks)"), group similar questions across years by TF-IDF similarity on the
   CPU, and rank each module's questions by how often they come up.
 - **Revision plan**: from the days left, the syllabus map and the study already
-  done, a plan for each day; a missed day rolls forward; Khushi reminds the
+  done, a plan for each day; a missed day rolls forward; Kubo reminds the
   student of today's topics.
 - **Flashcards and quick quizzes** from the notes: written by the AI when the
   student opts in, or made by rules from definition lines ("X is ..."), and
@@ -442,7 +441,7 @@ Every change, however small, meets all of these before it is committed.
    opted in; the privacy table in ARCHITECTURE.md is updated.
 6. **The safety rules hold**: no deletes, nothing moves without approval,
    allowlisted actions only, nothing real launched in tests.
-7. **Honest**: what Khushi says matches what happened.
+7. **Honest**: what Kubo says matches what happened.
 8. **Portable paths**: `pathlib` for files, `as_posix()` for anything the UI
    shows or splits, Windows' reserved names respected, no hard-coded `/`.
 9. **Additive schema changes only**: new columns nullable or with a default.
@@ -497,5 +496,5 @@ Every change, however small, meets all of these before it is committed.
 6. The first installer in phase 09: Windows or Linux?
 7. The hands-free assistant ([ASSISTANT.md](ASSISTANT.md)): start its V0 to V2
    before phase 04, or after it? Its own decisions are in its section 11.
-8. Kubo ([KUBO.md](KUBO.md)): do the rename and the robot theme before phase 04,
-   or after it? Its own open questions are in its section 12.
+8. Kubo ([KUBO.md](KUBO.md)): decided, before phase 04. Its own open questions
+   are in its section 12.

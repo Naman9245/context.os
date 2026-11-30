@@ -24,9 +24,9 @@ export default function VoiceSettings() {
 
   return (
     <section>
-      <h2 className="font-semibold">Khushi's voice</h2>
+      <h2 className="font-semibold">Kubo's voice</h2>
       <p className="mb-3 text-sm text-stone-500">
-        She can read her replies aloud, and you can talk to her with the mic button in the chat.
+        Kubo can read replies aloud, and you can talk with the mic button in the chat.
       </p>
       <Card>
         {!canSpeak() ? (
@@ -39,7 +39,7 @@ export default function VoiceSettings() {
                 checked={voice.speak}
                 onChange={(e) => setVoice({ speak: e.target.checked })}
               />
-              Read Khushi's replies aloud
+              Read Kubo's replies aloud
             </label>
             <label className="text-xs text-stone-500">
               Voice
@@ -70,7 +70,7 @@ export default function VoiceSettings() {
             <div className="sm:col-span-2">
               <Button
                 onClick={() =>
-                  speak("Hi! I'm Khushi. I'll keep track of your assignments for you.", voice)
+                  speak("Hi! I'm Kubo. I'll keep track of your assignments for you.", voice)
                 }
               >
                 Test voice
@@ -94,13 +94,13 @@ export default function VoiceSettings() {
                 ))}
               </select>
               <span className="mt-1 block">
-                Talking to Khushi uses Chrome's speech service, which sends your voice to Google
+                Talking to Kubo uses Chrome's speech service, which sends your voice to Google
                 to turn it into text.
               </span>
             </label>
           ) : (
             <p className="text-sm text-stone-500">
-              Talking to Khushi needs Google Chrome. You can still type to her here.
+              Talking to Kubo needs Google Chrome. You can still type here.
             </p>
           )}
         </div>

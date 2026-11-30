@@ -1,4 +1,4 @@
-"""Assignments & deadlines: the Tasks page, to-do steps, and Khushi's briefing."""
+"""Assignments & deadlines: the Tasks page, to-do steps, and Kubo's briefing."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
-from contextos.agent.khushi import NAME, build_briefing
+from contextos.agent.kubo import NAME, build_briefing
 from contextos.agent.notify import notifications_available, notify
 from contextos.config import get_settings
 from contextos.db import get_session
@@ -159,7 +159,7 @@ def edit_task(task_id: int, body: TaskEdit, session: Session = Depends(get_sessi
             if body.subject.strip() else None
     if "due_date" in given:
         set_due(task, body.due_date)
-        # Answering Khushi's "when is it due?" (or confirming her date) accepts the task.
+        # Answering Kubo's "when is it due?" (or confirming Kubo's date) accepts the task.
         if task.status == TaskStatus.suggested and body.status is None:
             set_status(session, task, TaskStatus.todo)
     if body.status is not None:
@@ -183,7 +183,7 @@ def remove_task(task_id: int, session: Session = Depends(get_session)) -> None:
 @router.post("/tasks/{task_id}/steps/generate", response_model=TaskOut)
 def make_steps(task_id: int, replace: bool = False,
                session: Session = Depends(get_session)) -> TaskOut:
-    """Khushi writes a to-do list for the assignment (AI if available, else rules)."""
+    """Kubo writes a to-do list for the assignment (AI if available, else rules)."""
     task = _task(session, task_id)
     existing = session.exec(select(TaskStep).where(TaskStep.task_id == task.id)).all()
     if existing and not replace:
@@ -255,7 +255,7 @@ def test_notification() -> dict:
     return {"sent": ok, "available": notifications_available()}
 
 
-@router.get("/khushi/briefing", response_model=BriefingOut)
+@router.get("/kubo/briefing", response_model=BriefingOut)
 def briefing(session: Session = Depends(get_session)) -> BriefingOut:
     b = build_briefing(session, datetime.now())
     return BriefingOut(name=NAME, greeting=b.greeting, counts=b.counts,
