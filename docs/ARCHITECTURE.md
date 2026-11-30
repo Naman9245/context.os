@@ -133,7 +133,7 @@ context.os/
 │   ├── components/              Layout, Sidebar, MessageBox, ChatPanel, Kubo, ui, UpdateBanner, ...
 │   └── lib/                     api.ts (fetch wrapper and types), voice.ts, pixelKubo.ts, prefs.ts, labels.ts, hooks
 ├── browser-extension/           Kubo for Chrome: manifest.json, background.js, kubo.js, tests
-├── docs/                        ARCHITECTURE.md (this file), PLAN.md, DESIGN.md, ASSISTANT.md
+├── docs/                        ARCHITECTURE.md (this file), PLAN.md, DESIGN.md, ASSISTANT.md, KUBO.md, prd/ (one PRD per phase)
 ├── CLAUDE.md                    working rules for contributors (AGENTS.md points to it)
 └── .env.example                 the common settings, documented
 ```

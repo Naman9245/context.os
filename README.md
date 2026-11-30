@@ -55,9 +55,13 @@ PyMuPDF + Tesseract OCR · Gemini / Groq (free tier)
 ## Status
 
 The file organiser, assignments with reminders, and Kubo's chat and voice work end
-to end. Next: a weekly progress page, then starting with the laptop - see the
-[plan](docs/PLAN.md). How it is built: [architecture](docs/ARCHITECTURE.md).
-Where it is going: a hands-free, Hinglish-speaking Kubo that runs the laptop by
-voice, in the [assistant plan](docs/ASSISTANT.md). Its next look: a
-Claude-style layout drawn in the colours of Kubo, the TV-headed robot that
-replaced Khushi, in the [Kubo design](docs/KUBO.md).
+to end, in a Claude-style layout drawn in the colours of Kubo, the TV-headed
+robot that replaced Khushi ([Kubo design](docs/KUBO.md)).
+
+Next comes the foundation, one PRD per phase in [docs/prd](docs/prd/README.md):
+an app that does not crash or lag, a voice that sounds like a person, Kubo one
+key away in any app, natural conversation, an agent that does multi-step work
+carefully, a learning loop, more hands, and an installer. The feature roadmap is
+in the [plan](docs/PLAN.md), the hands-free design in the
+[assistant plan](docs/ASSISTANT.md), and how it is built in the
+[architecture](docs/ARCHITECTURE.md).

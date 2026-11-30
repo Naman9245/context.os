@@ -25,7 +25,10 @@ Full plan: [docs/PLAN.md](docs/PLAN.md). How the code fits together:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Keep both in step with the code.
 The hands-free assistant (voice control, desktop app, media sorting, WhatsApp)
 is planned in [docs/ASSISTANT.md](docs/ASSISTANT.md). The robot theme built
-around Kubo (designed in Figma, not built yet) is in [docs/KUBO.md](docs/KUBO.md).
+around Kubo (v2, built) is in [docs/KUBO.md](docs/KUBO.md). What comes next, one
+PRD per phase with requirements and done-when checks, is in
+[docs/prd/README.md](docs/prd/README.md): F0 to F7, foundation first. Where the
+PRDs and the older plans disagree about order, the PRDs win.
 
 ## Where things stand
 
@@ -35,12 +38,13 @@ around Kubo (designed in Figma, not built yet) is in [docs/KUBO.md](docs/KUBO.md
 | 01 LLM layer | done - Gemini + Groq over HTTP, JSON mode with one repair retry, rate limiter, disk cache, quota-aware fallback model |
 | 02 File organiser | done - scan, extract (PyMuPDF / OCR / docx / pptx), rules-then-LLM classify, dry-run plan, move + undo, folder watcher; Organize, Files, Settings pages |
 | 03 Assignments & reminders | done - every assignment gets a task; Kubo asks for missing deadlines and confirms found ones; to-do steps (LLM or rules from the sheet's questions); mark done; desktop reminders N days before (default 5 and 3); Kubo's briefing |
-| 04 Weekly progress (study timer, chart, AI summary) | next - designed in docs/PLAN.md |
+| 04 Weekly progress (study timer, chart, AI summary) | planned after the foundation - designed in docs/PLAN.md |
 | 05 Kubo chat + local actions | done - rules-first intents (open apps/sites, play, search, what's due, add/finish tasks, find/open files, organise), LLM fallback picks one allowlisted action or answers study questions; chat history; Chat page, Home's message box, and Kubo's corner panel on the other pages |
 | 05b Voice | done - Kubo reads replies (and their task/file cards) aloud via the browser's speechSynthesis; mic button uses Chrome's SpeechRecognition (en-IN default); voice, speed, language in Settings, stored per browser |
 | Kubo v2 look | done - Khushi renamed Kubo; the Robot UI: sidebar and phone drawer, chat-first Home, pixel Kubo on the message box, Kubo's colours in light and dark (docs/DESIGN.md). The 3D Kubo is planned in docs/KUBO.md |
-| 04b, 06-09 Post-v1: always on, notes search and RAG, exam mode, more inboxes, packaging | planned - see docs/PLAN.md |
-| V0-V9 Hands-free assistant: Hinglish voice, Chrome and PDF control, desktop app, media sorting, WhatsApp | planned - see docs/ASSISTANT.md |
+| F0-F7 Foundation: bedrock, voice and ears, talk from anywhere, conversation, agent brain, learning loop, hands, ship it | next, F0 first - one PRD per phase in docs/prd |
+| 06-08 Notes search and RAG, exam mode, more inboxes | planned after the foundation - see docs/PLAN.md (04b is folded into F0 and F2, 09 into F7) |
+| V0-V9 Hands-free assistant: Hinglish voice, Chrome and PDF control, desktop app, media sorting, WhatsApp | regrouped into F1 to F6 - design in docs/ASSISTANT.md |
 
 ## Commands
 

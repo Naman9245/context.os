@@ -30,11 +30,12 @@ its design, its tests and what "done" means. How the current code works is in
 | 01 AI layer | Gemini and Groq over HTTP, JSON mode, rate limits, cache, model chains | done |
 | 02 File organiser | scan, read (PDF, OCR, Word, PowerPoint), classify, plan, move, undo, folder watcher | done |
 | 03 Assignments and reminders | tasks from files, Kubo's questions, to-do steps, reminders, briefing | done |
-| 04 Weekly progress | study timer, weekly chart, summary | **next**, designed in section 4 |
+| 04 Weekly progress | study timer, weekly chart, summary | after the foundation, designed in section 4 |
 | 05 Kubo chat and local actions | rules-first commands, AI fallback, allowlisted actions, Chrome extension | done |
 | 05b Voice | spoken replies, Chrome mic | done |
 | Kubo v2 look | Khushi renamed Kubo; the Robot UI with a sidebar, a chat-first Home and the pixel Kubo ([KUBO.md](KUBO.md)) | done; the 3D Kubo is planned |
-| 04b, 06-09 | always on, notes search, exam mode, more inboxes, packaging | planned in sections 5-9 |
+| F0-F7 Foundation | no crashes or lag, voice and ears, talk from anywhere, conversation, agent, learning loop, hands, installer | **next**, one PRD per phase in [prd/README.md](prd/README.md) |
+| 06-08 | notes search, exam mode, more inboxes | planned in sections 6-8 (04b and 09 are now part of the foundation) |
 
 Checked on 30 October 2026 on Windows: 282 backend tests (281 pass, one skips
 without Tesseract), 31 frontend tests and 13 extension tests, all green; ruff
@@ -49,34 +50,41 @@ and 13 extension tests, all green; ruff clean; the frontend builds.
 
 ## 3. Roadmap
 
+**First, the foundation.** Since 30 November 2026 the next phases are F0 to F7,
+one PRD each in [prd/README.md](prd/README.md): bedrock (no crashes, no lag),
+voice and ears, talk from anywhere, conversation, the agent brain, the learning
+loop, hands, and shipping. Phase 04b is folded into F0 and F2, and phase 09
+into F7. The feature phases below follow the foundation.
+
 | Order | Phase | Goal | Rough size | Needs |
 |---|---|---|---|---|
-| 1 | 04 Weekly progress | see and steer the week | M | |
-| 2 | 04b Always on, everywhere | starts with the laptop; same on Windows and Linux; CI | S-M | |
+| 1 | 04 Weekly progress | see and steer the week | M | the foundation |
+| 2 | 04b Always on, everywhere | now part of F0 and F2 | | |
 | 3 | 06 Search and ask your notes | find answers in your own files, with the page | M-L | |
 | 4 | 07 Exam mode | prepare for exams with a plan | L | 04, 06 |
 | 5 | 08 More inboxes | deadlines from WhatsApp, Classroom and Gmail; calendar export | M | |
-| 6 | 09 Packaging | install without Python or Node | M-L | 04b |
+| 6 | 09 Packaging | now F7 | | |
 
 S is a day or two, M about a week, L several weeks of part-time work. These are
 estimates, not promises.
 
 The hands-free assistant track (V0 to V9: Hinglish voice commands, control of
 Chrome and PDFs, an always-available desktop app, sorting photos and videos,
-WhatsApp) is planned in [ASSISTANT.md](ASSISTANT.md). Its section 8 proposes
-V0 to V2 before phase 04; that is decision 7 in section 13.
+WhatsApp) is designed in [ASSISTANT.md](ASSISTANT.md); its phases are now
+regrouped into F1 to F6.
 
 The assistant was renamed **Kubo** (a TV-headed robot mascot) on 30 November
-2026, and the app is getting a robot theme: the Claude app's layout in Kubo's
-colours, with a pixel Kubo on the message box. Both are designed in
-[KUBO.md](KUBO.md); the rename is done and the theme is being built.
+2026, and the app got its robot theme the same day: the Claude app's layout in
+Kubo's colours, with a pixel Kubo on the message box. Both are described in
+[KUBO.md](KUBO.md).
 
 ```mermaid
 flowchart LR
-  P04["04 Weekly progress"] --> P07["07 Exam mode"]
-  P06["06 Search and ask your notes"] --> P07
-  P04b["04b Always on"] --> P09["09 Packaging"]
-  P08["08 More inboxes"]
+  F["Foundation: F0 to F7"] --> P04["04 Weekly progress"]
+  F --> P06["06 Search and ask your notes"]
+  F --> P08["08 More inboxes"]
+  P04 --> P07["07 Exam mode"]
+  P06 --> P07
 ```
 
 ## 4. Phase 04: weekly progress (next)
@@ -235,6 +243,9 @@ fields and routes, and no new runtime dependency was added.
 
 ## 5. Phase 04b: always on, everywhere
 
+Now part of the foundation: item 1 is in [F2](prd/F2-anywhere.md), items 2 to 7
+in [F0](prd/F0-bedrock.md). Kept here for the details.
+
 **Goal.** ContextOS starts with the laptop and behaves the same on Windows and
 Linux, and every push is tested on both.
 
@@ -388,6 +399,8 @@ tokens never logged.
 
 ## 9. Phase 09: packaging
 
+Now [F7](prd/F7-ship.md), which builds on these details.
+
 **Goal.** A student installs ContextOS without Python or Node.
 
 - **Build** with PyInstaller as a one-folder app containing the backend and
@@ -502,7 +515,8 @@ Every change, however small, meets all of these before it is committed.
    or Gemini (no download, sends passages)?
 5. The first new inbox in phase 08: WhatsApp export, Google Classroom or Gmail?
 6. The first installer in phase 09: Windows or Linux?
-7. The hands-free assistant ([ASSISTANT.md](ASSISTANT.md)): start its V0 to V2
-   before phase 04, or after it? Its own decisions are in its section 11.
+7. The hands-free assistant ([ASSISTANT.md](ASSISTANT.md)): decided 30 November
+   2026: the foundation ([prd/README.md](prd/README.md)) comes before phase 04.
+   Its open decisions are in the PRDs and in ASSISTANT.md section 11.
 8. Kubo ([KUBO.md](KUBO.md)): decided, before phase 04. Its own open questions
    are in its section 12.

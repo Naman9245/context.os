@@ -8,6 +8,12 @@ built yet. Written 18 November 2026; the main roadmap is [PLAN.md](PLAN.md),
 the current code [ARCHITECTURE.md](ARCHITECTURE.md), the look
 [DESIGN.md](DESIGN.md).
 
+Since 30 November 2026 the order and the requirements live in the phase PRDs
+([prd/README.md](prd/README.md)): V0 became F1, V3 became F2 (its wake word
+moved to F5), V7 became F4, V8 is an option in F3, and V1, V2, V4, V5, V6 and
+V9 became the parts of F6.
+This file stays the technical design those PRDs point to.
+
 ## 1. The experience
 
 A normal evening with Kubo:
@@ -433,6 +439,9 @@ flowchart LR
 
 ### Where it fits the main roadmap
 
+Superseded on 30 November 2026 by the order in the phase PRDs
+([prd/README.md](prd/README.md), section 4); kept for the record.
+
 | Order | Phase |
 |---|---|
 | 1 | V0 Voice bake-off |
@@ -479,8 +488,10 @@ flowchart LR
 
 1. **Voice**: private and offline by default, or the best-sounding online voice
    by default (with the other as an option)?
-2. **Calling Kubo**: a hotkey only, or "Hey Kubo" too, once it is reliable?
-3. **Order**: start this track now (V0 to V2), or finish phase 04 first?
+2. **Calling Kubo**: decided 30 November 2026: a key first (F2); "Hey Kubo"
+   only once it passes F5's tests on your voice.
+3. **Order**: decided 30 November 2026: start now, as the foundation in the
+   phase PRDs, before phase 04.
 4. **WhatsApp**: drafts only (you press Send), or Kubo presses Send after your
    "haan"?
 5. **Auto-sort**: which categories may Kubo sort without asking (for example
