@@ -143,7 +143,8 @@ export default function Organize() {
           {health && (
             <span className="text-xs text-stone-500">
               {health.watching ? 'Watching' : 'Scanning'}{' '}
-              <span className="font-mono">{health.watch_dirs.join(', ')}</span>
+              {/* Long folder paths wrap anywhere instead of widening the page on phones. */}
+              <span className="font-mono break-all">{health.watch_dirs.join(', ')}</span>
               {' · '}
               {health.llm_provider === 'none'
                 ? 'rules only (no AI)'

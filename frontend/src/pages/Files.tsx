@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Page from '../components/Page'
 import { Badge, Card, Notice, SubjectDot, inputClass } from '../components/ui'
 import { api, type Doc, type DocType } from '../lib/api'
@@ -8,7 +8,10 @@ import { DOC_TYPES, typeLabel } from '../lib/labels'
 export default function Files() {
   const [files, setFiles] = useState<Doc[] | null>(null)
   const [query, setQuery] = useState('')
-  const [subject, setSubject] = useState('')
+  // The subject filter lives in the address (?subject=DBMS), so the sidebar can link to it.
+  const [params, setParams] = useSearchParams()
+  const subject = params.get('subject') ?? ''
+  const setSubject = (s: string) => setParams(s ? { subject: s } : {}, { replace: true })
   const [docType, setDocType] = useState<DocType | ''>('')
   const [error, setError] = useState<string | null>(null)
 
@@ -17,8 +20,9 @@ export default function Files() {
   }, [])
 
   const subjects = useMemo(
-    () => [...new Set((files ?? []).map((f) => f.subject ?? 'Unsorted'))].sort(),
-    [files],
+    () =>
+      [...new Set([...(files ?? []).map((f) => f.subject ?? 'Unsorted'), ...(subject ? [subject] : [])])].sort(),
+    [files, subject],
   )
 
   // Semester -> Subject -> files, after filtering.
@@ -101,7 +105,8 @@ export default function Files() {
                 <Card key={subj} pad={false}>
                   {/* Each subject's header is tinted in its colour, like a binder divider. */}
                   <div
-                    className="flex items-center gap-2.5 rounded-t-[27px] px-5 pt-4 pb-3"
+                    // The card's 18px corner (rounded-2xl) less its 1px border.
+                    className="flex items-center gap-2.5 rounded-t-[17px] px-5 pt-4 pb-3"
                     style={{ background: `${docs[0].subject_color ?? '#a1a1aa'}26` }}
                   >
                     <SubjectDot color={docs[0].subject_color} />

@@ -98,3 +98,42 @@ export const ArrowIcon = ({ className }: P) => (
     <path d="M7 17 17 7M9 7h8v8" />
   </svg>
 )
+
+// -- v2: the Claude-style shell -----------------------------------------------------
+
+export const PlusIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+)
+
+export const SendIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+  </svg>
+)
+
+export const PanelIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+    <path d="M9.5 4.5v15" />
+  </svg>
+)
+
+export const CloseIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </svg>
+)
+
+export const CheckIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+)
+
+export const ChevronDownIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+)

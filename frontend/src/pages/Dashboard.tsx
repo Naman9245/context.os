@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { KuboAvatar } from '../components/Kubo'
+import { PixelKubo } from '../components/Kubo'
 import { ArrowCircle, Card, Notice } from '../components/ui'
 import {
   api,
@@ -13,14 +13,15 @@ import {
 } from '../lib/api'
 import { dueIn, LINE_TONE, longDate, startOfWeek } from '../lib/labels'
 
-// The day as a stack of coloured bands, like the tab dividers in a binder: each band
-// tucks under the next one, and the lower ones open the page they describe.
+// The day as a stack of bands in Kubo's colours: the mint glow, a card, the grey
+// shell and the black screen. Each band tucks under the next one, and the lower
+// ones open the page they describe.
 const BAND = {
-  coral: 'bg-coral text-stone-900',
+  glow: 'bg-glow text-stone-950',
   paper:
-    'bg-stone-50 text-stone-900 ring-1 ring-stone-200 dark:bg-stone-900 dark:text-stone-100 dark:ring-stone-800',
-  sun: 'bg-sun text-stone-900',
-  pine: 'bg-pine text-stone-50',
+    'bg-stone-50 text-stone-900 ring-1 ring-stone-300/70 dark:bg-stone-900 dark:text-stone-100 dark:ring-stone-800',
+  shell: 'bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-stone-100',
+  screen: 'bg-screen text-stone-100 ring-1 ring-stone-300/70 dark:ring-stone-800',
 }
 
 function Band({
@@ -36,7 +37,7 @@ function Band({
   to?: string
   children: ReactNode
 }) {
-  const className = `relative block rounded-[32px] px-6 pt-6 motion-safe:animate-rise ${
+  const className = `relative block rounded-3xl px-6 pt-6 motion-safe:animate-rise ${
     last ? 'pb-6' : 'pb-14'
   } ${step ? '-mt-8' : ''} ${BAND[tone]}`
   const style = { zIndex: step, animationDelay: `${step * 80}ms` }
@@ -79,7 +80,7 @@ function BandStat({
 
 function Tile({ tone, value, label }: { tone: string; value: number; label: string }) {
   return (
-    <div className={`rounded-[20px] px-3 py-3 text-stone-900 ${tone}`}>
+    <div className={`rounded-xl px-3 py-3 ${tone}`}>
       <div className="font-display text-3xl leading-none font-extrabold tabular-nums">{value}</div>
       <div className="mt-1.5 text-xs font-semibold">{label}</div>
     </div>
@@ -90,8 +91,10 @@ function DateChip({ iso, late }: { iso: string; late: boolean }) {
   const d = new Date(iso)
   return (
     <span
-      className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[16px] leading-none text-stone-900 ${
-        late ? 'bg-coral' : 'bg-sun'
+      className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl leading-none ${
+        late
+          ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
+          : 'bg-glow-soft text-accent'
       }`}
     >
       <span className="font-display text-lg font-extrabold">{d.getDate()}</span>
@@ -134,7 +137,7 @@ export default function Dashboard() {
 
   if (error) {
     return (
-      <section className="mx-auto max-w-6xl">
+      <section className="mx-auto max-w-6xl px-4 pt-6 pb-28 md:px-8 md:pt-10 md:pb-12">
         <h1 className="font-display text-4xl font-extrabold tracking-tight">Dashboard</h1>
         <div className="mt-6">
           <Notice tone="bad">
@@ -147,7 +150,7 @@ export default function Dashboard() {
   }
 
   return (
-    <section className="mx-auto max-w-6xl">
+    <section className="mx-auto max-w-6xl px-4 pt-6 pb-28 md:px-8 md:pt-10 md:pb-12">
       <h1 className="sr-only">Dashboard</h1>
       {subjects.length === 0 && health && (
         <div className="mb-6">
@@ -163,7 +166,7 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div>
-          <Band tone="coral" step={0}>
+          <Band tone="glow" step={0}>
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold">{longDate(new Date())}</p>
@@ -171,7 +174,7 @@ export default function Dashboard() {
                   {briefing?.greeting ?? 'Hello!'}
                 </h2>
               </div>
-              <KuboAvatar size={52} />
+              <PixelKubo scale={3} />
             </div>
           </Band>
           <Band tone="paper" step={1}>
@@ -193,14 +196,14 @@ export default function Dashboard() {
               ))}
             </ul>
           </Band>
-          <Band tone="sun" step={2} to="/organize">
+          <Band tone="shell" step={2} to="/organize">
             <BandStat
               value={status?.pending ?? '–'}
               label="To organise"
               note={status?.running ? 'Scanning now…' : 'new files waiting'}
             />
           </Band>
-          <Band tone="pine" step={3} to="/files" last>
+          <Band tone="screen" step={3} to="/files" last>
             <BandStat
               value={files.length}
               label="Library"
@@ -219,9 +222,9 @@ export default function Dashboard() {
               </Link>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2">
-              <Tile tone="bg-butter" value={openCount} label="To do" />
-              <Tile tone="bg-blush" value={questions} label="Need your answer" />
-              <Tile tone="bg-mint" value={doneThisWeek} label="Done this week" />
+              <Tile tone="bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-stone-100" value={openCount} label="To do" />
+              <Tile tone="bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200" value={questions} label="Need your answer" />
+              <Tile tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200" value={doneThisWeek} label="Done this week" />
             </div>
           </Card>
 
@@ -237,7 +240,7 @@ export default function Dashboard() {
                     <li key={t.id}>
                       <Link
                         to="/tasks"
-                        className="flex items-center gap-3 rounded-[20px] bg-stone-100 px-3 py-2.5 transition hover:bg-stone-200/70 dark:bg-stone-800/60 dark:hover:bg-stone-800"
+                        className="flex items-center gap-3 rounded-xl bg-stone-100 px-3 py-2.5 transition hover:bg-stone-200/70 dark:bg-stone-800/60 dark:hover:bg-stone-800"
                       >
                         <DateChip iso={t.due_at ?? ''} late={late} />
                         <span className="min-w-0 flex-1">
@@ -271,7 +274,11 @@ export default function Dashboard() {
 
       {health && (
         <ul className="mt-8 flex flex-wrap gap-2 text-xs font-semibold text-stone-600 dark:text-stone-300">
-          <li className="rounded-full bg-stone-200/70 px-3 py-1.5 dark:bg-stone-800">
+          {/* Folder paths can be long: cut them short rather than widen the page on phones. */}
+          <li
+            className="max-w-full truncate rounded-full bg-stone-200/70 px-3 py-1.5 dark:bg-stone-800"
+            title={health.watch_dirs.join(', ')}
+          >
             {health.watching ? 'Watching' : 'Not watching'} {health.watch_dirs.join(', ')}
           </li>
           <li className="rounded-full bg-stone-200/70 px-3 py-1.5 dark:bg-stone-800">

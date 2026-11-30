@@ -4,6 +4,7 @@ import Page, { ComingSoon } from './components/Page'
 import Chat from './pages/Chat'
 import Dashboard from './pages/Dashboard'
 import Files from './pages/Files'
+import Home from './pages/Home'
 import Organize from './pages/Organize'
 import Settings from './pages/Settings'
 import Tasks from './pages/Tasks'
@@ -24,7 +25,9 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
-          <Route index element={<Dashboard />} />
+          {/* Home is chat-first, like the Claude app; the Dashboard is one page among the others. */}
+          <Route index element={<Home />} />
+          <Route path="dashboard" element={<Dashboard />} />
           <Route path="organize" element={<Organize />} />
           <Route path="files" element={<Files />} />
           <Route path="settings" element={<Settings />} />

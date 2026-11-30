@@ -246,7 +246,8 @@ How Kubo decides, rules first as today:
 
 Built with the design system in [DESIGN.md](DESIGN.md):
 
-- **The orb**: a small pill that floats on top of every app. Sun on ink. It
+- **The orb**: a small pill that floats on top of every app: Kubo's black
+  screen with the mint glow, and the pixel Kubo in it. It
   shows Kubo's state: waiting, listening (a moving waveform), thinking,
   speaking, doing ("Scrolling YouTube…"), or needing you ("Bhej doon?").
 - **A live transcript** under the orb, so you see what Kubo heard.
@@ -257,7 +258,8 @@ Built with the design system in [DESIGN.md](DESIGN.md):
   a mute switch, and soft sounds when Kubo starts and stops listening.
 - **Interrupt any time**: talking while Kubo speaks stops it.
 - **A command bar** (Ctrl+K) for typing when you cannot talk.
-- The full window stays today's app: Dashboard, Organize, Files, Assignments.
+- The full window stays today's app: Home and Chat, Dashboard, Organize, Files,
+  Assignments.
 
 ## 7. Safety and privacy
 

@@ -36,8 +36,9 @@ around Kubo (designed in Figma, not built yet) is in [docs/KUBO.md](docs/KUBO.md
 | 02 File organiser | done - scan, extract (PyMuPDF / OCR / docx / pptx), rules-then-LLM classify, dry-run plan, move + undo, folder watcher; Organize, Files, Settings pages |
 | 03 Assignments & reminders | done - every assignment gets a task; Kubo asks for missing deadlines and confirms found ones; to-do steps (LLM or rules from the sheet's questions); mark done; desktop reminders N days before (default 5 and 3); Kubo's briefing |
 | 04 Weekly progress (study timer, chart, AI summary) | next - designed in docs/PLAN.md |
-| 05 Kubo chat + local actions | done - rules-first intents (open apps/sites, play, search, what's due, add/finish tasks, find/open files, organise), LLM fallback picks one allowlisted action or answers study questions; chat history; Chat page + floating panel on every page |
+| 05 Kubo chat + local actions | done - rules-first intents (open apps/sites, play, search, what's due, add/finish tasks, find/open files, organise), LLM fallback picks one allowlisted action or answers study questions; chat history; Chat page, Home's message box, and Kubo's corner panel on the other pages |
 | 05b Voice | done - Kubo reads replies (and their task/file cards) aloud via the browser's speechSynthesis; mic button uses Chrome's SpeechRecognition (en-IN default); voice, speed, language in Settings, stored per browser |
+| Kubo v2 look | done - Khushi renamed Kubo; the Robot UI: sidebar and phone drawer, chat-first Home, pixel Kubo on the message box, Kubo's colours in light and dark (docs/DESIGN.md). The 3D Kubo is planned in docs/KUBO.md |
 | 04b, 06-09 Post-v1: always on, notes search and RAG, exam mode, more inboxes, packaging | planned - see docs/PLAN.md |
 | V0-V9 Hands-free assistant: Hinglish voice, Chrome and PDF control, desktop app, media sorting, WhatsApp | planned - see docs/ASSISTANT.md |
 
@@ -200,21 +201,23 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
 
 ## Design
 
-- The UI follows `docs/DESIGN.md`: a cream page, paper cards, colour cards in
-  coral/sun/pine/lilac/tangerine, big radii, Gabarito for display and Figtree
-  for text (bundled through fontsource - never load fonts from Google), a dark
-  rail (a bottom bar on phones). The tokens are in `frontend/src/index.css`,
-  where Tailwind's stone/amber/emerald/red scales are re-tuned to the palette.
-- Use `Card` (`tone`; `pad={false}`, never padding through `className`),
-  `Button`, `Badge` and `ArrowCircle`. Ink text on colour cards, and
-  `text-accent`, not coral, for small text. Check any new colour pair for 4.5:1.
-- Check new screens in light and dark mode and at 375px wide. A grid holding
-  truncated text needs `grid-cols-1` on phones.
-- The next look is designed in `docs/KUBO.md` and Figma but not built. v2 is
-  the direction: the Claude app's layout (sidebar, chat-first home, one big
-  message box) in Kubo's colours (screen black, shell grey, eye white, one mint
-  glow), with a pixel Kubo sitting on the message box. Until it lands,
-  `docs/DESIGN.md` is the rule.
+- The UI is v2, the Robot UI, and follows `docs/DESIGN.md`: the Claude app's
+  layout (a sidebar, a drawer on phones, a chat-first Home with one big message
+  box) in Kubo's colours only - screen black, shell grey, eye white and one mint
+  glow. Gabarito, Figtree and JetBrains Mono are bundled through fontsource -
+  never load fonts from Google. The tokens are in `frontend/src/index.css`,
+  where Tailwind's stone scale is Kubo's greys and amber/emerald/red are re-tuned
+  to the palette. The design brief and Figma file are in `docs/KUBO.md`.
+- Use `Card` (`tone`: card, screen, glow, shell; `pad={false}`, never padding
+  through `className`), `Button`, `Badge`, `Readout` and `ArrowCircle`. Fill with
+  `glow` and put ink on it; small mint text is `text-accent`, never raw `glow`
+  on a light surface. Check any new colour pair for 4.5:1.
+- The pixel Kubo (`PixelKubo`, frames in `lib/pixelKubo.ts`) sits on the
+  `MessageBox` and shows the chat's state (idle, working, listening, happy,
+  sleepy). Only one Kubo moves at a time; replies use the still `KuboGlyph`.
+- Check new screens in light and dark mode at 375px and 1440px. A grid holding
+  truncated text needs `grid-cols-1` on phones, and long paths need `break-all`
+  or `truncate` - a long watched-folder path widened two pages on phones.
 
 ## Gemini free tier, as observed 2026-10-15
 

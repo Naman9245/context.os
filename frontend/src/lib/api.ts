@@ -35,6 +35,15 @@ export const api = {
   del: <T>(path: string) => request<T>('DELETE', path),
 }
 
+// Said when the chat history changes (a message sent, the chat cleared), so the
+// sidebar's "Recent" list can reload.
+const CHAT_EVENT = 'contextos-chat'
+export const chatChanged = () => window.dispatchEvent(new Event(CHAT_EVENT))
+export function onChatChanged(fn: () => void): () => void {
+  window.addEventListener(CHAT_EVENT, fn)
+  return () => window.removeEventListener(CHAT_EVENT, fn)
+}
+
 export type Health = {
   status: string
   version: string

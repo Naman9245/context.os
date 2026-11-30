@@ -33,6 +33,7 @@ its design, its tests and what "done" means. How the current code works is in
 | 04 Weekly progress | study timer, weekly chart, summary | **next**, designed in section 4 |
 | 05 Kubo chat and local actions | rules-first commands, AI fallback, allowlisted actions, Chrome extension | done |
 | 05b Voice | spoken replies, Chrome mic | done |
+| Kubo v2 look | Khushi renamed Kubo; the Robot UI with a sidebar, a chat-first Home and the pixel Kubo ([KUBO.md](KUBO.md)) | done; the 3D Kubo is planned |
 | 04b, 06-09 | always on, notes search, exam mode, more inboxes, packaging | planned in sections 5-9 |
 
 Checked on 30 October 2026 on Windows: 282 backend tests (281 pass, one skips
@@ -40,6 +41,11 @@ without Tesseract), 31 frontend tests and 13 extension tests, all green; ruff
 clean; the frontend builds. The Windows fixes for plan destinations and app
 detection are in `bcb3706`. The whole interface follows the design system in
 [DESIGN.md](DESIGN.md), adopted the same day.
+
+On 30 November 2026 the assistant became Kubo and the interface was rebuilt as
+v2, the Robot UI; [DESIGN.md](DESIGN.md) now describes v2. Checked the same day:
+283 backend tests (282 pass, one skips without Tesseract), 38 frontend tests
+and 13 extension tests, all green; ruff clean; the frontend builds.
 
 ## 3. Roadmap
 
@@ -176,8 +182,9 @@ allowlist (`ChatPlan.action`) as `start_timer`, `stop_timer` and `week_stats`.
 
 ### Pages
 
-- Everything follows [DESIGN.md](DESIGN.md): lilac is Progress's colour, and the
-  chart uses capsule bars like the placeholder's preview.
+- Everything follows [DESIGN.md](DESIGN.md): the chart sits on Kubo's screen
+  with capsule bars like the placeholder's preview, each subject in its own
+  colour.
 - `/progress` replaces the placeholder:
   - a timer card: subject picker in subject colours, 25 and 50 minute presets
     or no limit, Start and Stop, and the elapsed time worked out from
@@ -188,7 +195,8 @@ allowlist (`ChatPlan.action`) as `start_timer`, `stop_timer` and `week_stats`.
     organised, the streak;
   - the summary card with an "Ask Kubo" button;
   - the week's sessions, with edit and delete.
-- While a session runs, a small timer pill shows in the header of every page.
+- While a session runs, a small timer pill shows in the sidebar (the top bar on
+  phones).
 - The Dashboard gets a "This week" card linking to `/progress`.
 - When a countdown ends and the page is open, Kubo says so (voice if on). The
   server closes the session either way.

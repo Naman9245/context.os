@@ -1,96 +1,114 @@
 @import 'tailwindcss';
 
 /*
- * ContextOS design tokens (see docs/DESIGN.md). A warm cream page, chunky
- * cards in coral, sun, pine, lilac and tangerine, extra-round corners, a dark
- * ink nav, Gabarito for display type and Figtree for text.
+ * ContextOS v2, the Robot UI (see docs/KUBO.md). Every colour comes from Kubo,
+ * the TV-headed robot: the black screen, the grey shell, the white eyes and one
+ * mint glow from Kubo's working face. Light mode is the shell, dark mode the
+ * screen. Gabarito for display type, Figtree for text, JetBrains Mono for small
+ * "screen readouts". All three are bundled; nothing is loaded from Google.
  *
- * Tailwind's stone, amber, emerald and red scales are re-tuned so every page
- * picks up the palette: stone runs from paper to ink, amber is the sun,
- * emerald the pine, red the coral. Text colours meet WCAG AA (4.5:1) on the
- * surfaces they are used on.
+ * Tailwind's stone scale is re-tuned to Kubo's greys and the status scales
+ * (emerald, amber, red) to mint, amber and coral, so every page picks up the
+ * palette. Text colours meet WCAG AA (4.5:1) on the surfaces they are used on.
  */
 @theme {
   --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Gabarito Variable', 'Figtree Variable', ui-sans-serif, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Consolas, monospace;
 
-  --color-stone-50: #fffbf4; /* paper: cards */
-  --color-stone-100: #f7efe2; /* cream: the page */
-  --color-stone-200: #ece1cf;
-  --color-stone-300: #dacbb5;
-  --color-stone-400: #736859;
-  --color-stone-500: #655b51; /* secondary text */
-  --color-stone-600: #574f47;
-  --color-stone-700: #443e38;
-  --color-stone-800: #2e2b33;
-  --color-stone-900: #1e1c23; /* ink */
-  --color-stone-950: #141318;
+  /* Kubo's greys, light to dark. */
+  --color-stone-50: #ffffff; /* cards and the message box (light) */
+  --color-stone-100: #eef1f5; /* the page (light); text (dark) */
+  --color-stone-200: #e2e6eb; /* sidebar and hover (light) */
+  --color-stone-300: #cbd1d7; /* borders (light) */
+  --color-stone-400: #5b6166; /* quiet text (light) */
+  --color-stone-500: #4b5258; /* secondary text (light) */
+  --color-stone-600: #3a3f44;
+  --color-stone-700: #2c3135; /* borders and hover (dark) */
+  --color-stone-800: #23272b; /* raised boxes (dark) */
+  --color-stone-900: #1b1e21; /* cards (dark); ink (light) */
+  --color-stone-950: #131518; /* the page (dark) */
 
-  --color-coral: #e8614f;
-  --color-blush: #f9d5d0;
-  --color-sun: #f6b940;
-  --color-butter: #fce7b5;
-  --color-pine: #2e6b62;
-  --color-mint: #d3e8df;
-  --color-lilac: #a898f2;
-  --color-haze: #e7e1fd;
-  --color-tangerine: #f39a48;
-  --color-peach: #fddcbb;
+  /* Kubo's screen: card previews and "Kubo says" cards, dark in both modes. */
+  --color-screen: #16191c;
+  --color-sidebar: #e2e6eb;
+  /* The one accent: Send, active things, Kubo's code. Ink text on it. */
+  --color-glow: #7cf9e1;
+  --color-glow-soft: #d6fdf5;
+  /* Mint deep enough for small text and focus rings on light surfaces. */
+  --color-accent: #0b6e5f;
 
-  /* Coral deep enough for small text: links, focus rings. */
-  --color-accent: #b53b2a;
-  --color-accent-soft: #f9d5d0;
+  /* good: mint */
+  --color-emerald-50: #e3fbf6;
+  --color-emerald-100: #c9f7ee;
+  --color-emerald-200: #a9f0e2;
+  --color-emerald-300: #7cf9e1;
+  --color-emerald-400: #3fd8bd;
+  --color-emerald-500: #16a38c;
+  --color-emerald-600: #0b6e5f;
+  --color-emerald-700: #095a4e;
+  --color-emerald-800: #084a41;
+  --color-emerald-900: #073d36;
+  --color-emerald-950: #0f2a26;
 
-  --color-amber-50: #fef4dc;
-  --color-amber-100: #fde8b6;
+  /* warn: amber */
+  --color-amber-50: #fff2d8;
+  --color-amber-100: #ffe7b5;
   --color-amber-200: #f8d488;
-  --color-amber-300: #f3c05c;
-  --color-amber-400: #edaa35;
-  --color-amber-500: #db921c;
-  --color-amber-600: #b97514;
-  --color-amber-700: #8f5811;
-  --color-amber-800: #774812;
-  --color-amber-900: #5f3a12;
-  --color-amber-950: #362009;
+  --color-amber-300: #ffc85c;
+  --color-amber-400: #f0ad2e;
+  --color-amber-500: #d18c0a;
+  --color-amber-600: #a86f00;
+  --color-amber-700: #8a5a00;
+  --color-amber-800: #7a5000;
+  --color-amber-900: #5f3e00;
+  --color-amber-950: #2e2410;
 
-  --color-emerald-50: #e3f1ec;
-  --color-emerald-100: #cfe6dd;
-  --color-emerald-200: #a8d2c3;
-  --color-emerald-300: #7fbba8;
-  --color-emerald-400: #4f9b87;
-  --color-emerald-500: #2f7f6d;
-  --color-emerald-600: #266b5c;
-  --color-emerald-700: #1f5a4e;
-  --color-emerald-800: #1a4a41;
-  --color-emerald-900: #163d36;
-  --color-emerald-950: #0f2925;
-
-  --color-red-50: #fdece8;
-  --color-red-100: #fbd8d1;
+  /* bad: coral */
+  --color-red-50: #ffe6e2;
+  --color-red-100: #ffd3cc;
   --color-red-200: #f5b5a8;
-  --color-red-300: #ee8e7d;
-  --color-red-400: #e66f5c;
-  --color-red-500: #d85543;
-  --color-red-600: #af3a2a;
-  --color-red-700: #93301f;
-  --color-red-800: #7a291b;
-  --color-red-900: #632319;
-  --color-red-950: #3a110c;
+  --color-red-300: #ff8a7a;
+  --color-red-400: #f86b5c;
+  --color-red-500: #e5484d;
+  --color-red-600: #b3261e;
+  --color-red-700: #9c2018;
+  --color-red-800: #7f1a13;
+  --color-red-900: #6b140f;
+  --color-red-950: #33130f;
 
-  --radius-md: 0.875rem;
-  --radius-lg: 1.25rem;
-  --radius-xl: 1.5rem;
-  --radius-2xl: 1.75rem;
-  --radius-3xl: 2.25rem;
+  /* Calmer corners than v1: rows and buttons 10 px, cards 16-24 px. */
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.5rem;
 
-  --animate-rise: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-slide-in: slide-in 0.2s ease-out;
 
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(14px);
+      transform: translateY(10px);
     }
   }
+  @keyframes slide-in {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+}
+
+/* Pixel Kubo's colours (components/Kubo.tsx), switched with the mode. */
+:root {
+  --kubo-shell: #a3a9ae;
+  --kubo-shade: #5b6166;
+  --kubo-screen: #0b0d10;
+  --kubo-eye: #ffffff;
+  --kubo-glow: #7cf9e1;
+  --kubo-blush: #ffb3c4;
+  --kubo-laptop: #3a3f44;
 }
 
 @layer base {
@@ -106,18 +124,105 @@
 }
 
 body {
-  @apply bg-stone-100 text-stone-900 antialiased;
+  @apply bg-stone-100 font-sans text-stone-900 antialiased;
 }
 
 @media (prefers-color-scheme: dark) {
-  /* Lighter secondary text and links, so small text stays readable on ink. */
+  /* Lighter quiet text, links and errors, so small text stays readable on the screen. */
   :root {
-    --color-stone-400: #b4a795;
-    --color-stone-500: #a99c8c;
-    --color-accent: #f08a78;
+    --color-stone-400: #8d949a;
+    --color-stone-500: #a3a9ae;
+    --color-screen: #0b0d10;
+    --color-sidebar: #0b0d10;
+    --color-glow-soft: rgb(124 249 225 / 0.16);
+    --color-accent: #7cf9e1;
+    --color-red-600: #ff8a7a;
+    --color-emerald-600: #7cf9e1;
+    --kubo-shell: #cbd1d7;
+    --kubo-shade: #7d848a;
+    --kubo-laptop: #5b6166;
   }
 
   body {
     @apply bg-stone-950 text-stone-100;
+  }
+}
+
+/*
+ * Pixel Kubo's little loops: two frames swapped on a timer. Idle blinks every
+ * 2.6 s, Working types every 180 ms, Sleepy snores every 800 ms.
+ */
+.kubo-pixel .frame-b {
+  opacity: 0;
+}
+.kubo-pixel[data-state='idle'] .frame-a {
+  animation: kubo-a 2.6s step-end infinite;
+}
+.kubo-pixel[data-state='idle'] .frame-b {
+  animation: kubo-b 2.6s step-end infinite;
+}
+.kubo-pixel[data-state='working'] .frame-a {
+  animation: kubo-half-a 0.36s step-end infinite;
+}
+.kubo-pixel[data-state='working'] .frame-b {
+  animation: kubo-half-b 0.36s step-end infinite;
+}
+.kubo-pixel[data-state='sleepy'] .frame-a {
+  animation: kubo-half-a 1.6s step-end infinite;
+}
+.kubo-pixel[data-state='sleepy'] .frame-b {
+  animation: kubo-half-b 1.6s step-end infinite;
+}
+.kubo-pixel .kubo-wave {
+  animation: kubo-pulse 1s ease-in-out infinite alternate;
+}
+
+/* Idle: eyes open for 94% of the loop, shut for the rest (a blink). */
+@keyframes kubo-a {
+  0% {
+    opacity: 1;
+  }
+  94%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes kubo-b {
+  0% {
+    opacity: 0;
+  }
+  94%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes kubo-half-a {
+  0% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes kubo-half-b {
+  0% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes kubo-pulse {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kubo-pixel *,
+  .kubo-pixel {
+    animation: none !important;
   }
 }

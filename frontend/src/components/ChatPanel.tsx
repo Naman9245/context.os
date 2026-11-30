@@ -1,21 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MicIcon, SpeakerIcon, SpeakerOffIcon, StopIcon } from './icons'
-import { KuboAvatar } from './Kubo'
+import { CheckIcon, CloseIcon, SpeakerIcon, StopIcon } from './icons'
+import { KuboGlyph } from './Kubo'
+import MessageBox from './MessageBox'
 import { Badge, SubjectDot } from './ui'
-import { api, type ChatExchange, type ChatMessage } from '../lib/api'
+import { api, chatChanged, type ChatExchange, type ChatMessage } from '../lib/api'
 import { dueIn, formatDue, typeLabel } from '../lib/labels'
+import type { KuboState } from '../lib/pixelKubo'
+import { useDictation } from '../lib/useDictation'
 import { useVoiceSettings } from '../lib/useVoiceSettings'
-import {
-  canListen,
-  canSpeak,
-  joinSpeech,
-  listen,
-  speak,
-  spokenText,
-  stopSpeaking,
-  type Listener,
-} from '../lib/voice'
+import { canListen, canSpeak, speak, spokenText, stopSpeaking } from '../lib/voice'
 
 const STARTERS = [
   "What's due this week?",
@@ -26,28 +20,64 @@ const STARTERS = [
   'What can you do?',
 ]
 
-/** The conversation with Kubo. Used full-page (/chat) and in the floating panel. */
-export default function ChatPanel({ compact = false }: { compact?: boolean }) {
+// Kubo smiles for a moment after a command worked, and dozes off when left alone.
+const HAPPY_FOR_MS = 1600
+const SLEEP_AFTER_MS = 2 * 60 * 1000
+
+/** The conversation with Kubo: full page (/chat) and the small panel on other pages. */
+export default function ChatPanel({
+  compact = false,
+  initialText,
+}: {
+  compact?: boolean
+  /** Sent once as soon as the history has loaded (a question asked on Home). */
+  initialText?: string
+}) {
   const [messages, setMessages] = useState<ChatMessage[] | null>(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [listening, setListening] = useState(false)
-  const [listenSeconds, setListenSeconds] = useState(0)
   const [speakingId, setSpeakingId] = useState<number | null>(null)
+  const [happy, setHappy] = useState(false)
+  const [asleep, setAsleep] = useState(false)
   const [voice, setVoice] = useVoiceSettings()
   const bottom = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
-  const listener = useRef<Listener | null>(null)
+  const sentInitial = useRef(false)
+  const dictation = useDictation({
+    text,
+    setText,
+    lang: voice.listenLang,
+    onError: setError,
+    onDone: () => input.current?.focus(),
+  })
 
-  // Closing the panel or leaving the page silences Kubo and the mic.
-  useEffect(
-    () => () => {
-      stopSpeaking()
-      listener.current?.cancel()
-    },
-    [],
-  )
+  // Closing the panel or leaving the page silences Kubo (the mic stops by itself).
+  useEffect(() => () => stopSpeaking(), [])
+
+  // Two quiet minutes and Kubo dozes off; typing, talking or sending wakes it (wake()).
+  useEffect(() => {
+    if (sending || dictation.listening) return
+    const t = window.setTimeout(() => setAsleep(true), SLEEP_AFTER_MS)
+    return () => window.clearTimeout(t)
+  }, [text, sending, dictation.listening, messages])
+  const wake = () => setAsleep(false)
+
+  useEffect(() => {
+    if (!happy) return
+    const t = window.setTimeout(() => setHappy(false), HAPPY_FOR_MS)
+    return () => window.clearTimeout(t)
+  }, [happy])
+
+  const kubo: KuboState = sending
+    ? 'working'
+    : dictation.listening
+      ? 'listening'
+      : happy
+        ? 'happy'
+        : asleep
+          ? 'sleepy'
+          : 'idle'
 
   const say = (m: ChatMessage) =>
     speak(spokenText(m), voice, {
@@ -64,70 +94,14 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
     }
   }
 
-  // The mic stays on through pauses until you tap it again. What you said lands
-  // in the message box - nothing is sent until you press Send.
   const toggleMic = () => {
-    if (listening) {
-      listener.current?.stop()
-      return
+    wake()
+    if (!dictation.listening) {
+      setError(null)
+      setSpeakingId(null)
     }
-    setError(null)
-    setSpeakingId(null)
-    setListening(true)
-    const before = text // speech is added after anything already typed
-    listener.current = listen({
-      lang: voice.listenLang,
-      onText: (heard) => setText(joinSpeech(before, heard)),
-      onError: setError,
-      onEnd: (heard) => {
-        setListening(false)
-        listener.current = null
-        if (heard !== null) {
-          setText(joinSpeech(before, heard))
-          input.current?.focus()
-        }
-      },
-    })
+    dictation.toggle()
   }
-
-  useEffect(() => {
-    if (!listening) return
-    const startedAt = Date.now()
-    const tick = window.setInterval(
-      () => setListenSeconds(Math.floor((Date.now() - startedAt) / 1000)),
-      1000,
-    )
-    return () => {
-      window.clearInterval(tick)
-      setListenSeconds(0)
-    }
-  }, [listening])
-
-  // The box grows with its text (up to a limit, then scrolls). While you
-  // dictate it follows the newest words, so nothing you say is out of sight.
-  useLayoutEffect(() => {
-    const box = input.current
-    if (!box) return
-    const fit = () => {
-      const max = compact ? 120 : 200
-      box.style.height = 'auto'
-      box.style.height = `${Math.min(box.scrollHeight, max)}px`
-      box.style.overflowY = box.scrollHeight > max ? 'auto' : 'hidden'
-      if (listening) box.scrollTop = box.scrollHeight
-    }
-    fit()
-    // A new width re-wraps the text (panel opened, window resized). Our own
-    // height changes are ignored, so this can't loop.
-    let width = box.clientWidth
-    const watch = new ResizeObserver(() => {
-      if (box.clientWidth !== width) {
-        width = box.clientWidth
-        fit()
-      }
-    })
-    watch.observe(box)
-    return () => watch.disconnect()
-  }, [text, listening, compact])
 
   useEffect(() => {
     api.get<ChatMessage[]>('/chat').then(setMessages, (e) => setError(String(e)))
@@ -140,8 +114,9 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
   const send = async (said: string) => {
     const t = said.trim()
     if (!t || sending) return
+    wake()
     // Sending while the mic is on: send what's in the box and stop listening.
-    listener.current?.cancel()
+    dictation.cancel()
     setText('')
     setError(null)
     setSending(true)
@@ -154,6 +129,8 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
     try {
       const ex = await api.post<ChatExchange>('/chat', { text: t })
       setMessages((m) => [...(m ?? []).filter((x) => x.id !== pending.id), ex.user, ex.reply])
+      chatChanged()
+      if (ex.reply.actions.length > 0 && ex.reply.actions.every((a) => a.ok)) setHappy(true)
       if (voice.speak) say(ex.reply)
     } catch (e) {
       setError(String(e))
@@ -163,154 +140,135 @@ export default function ChatPanel({ compact = false }: { compact?: boolean }) {
     }
   }
 
+  // A question asked on Home is sent once the history is here.
+  const historyLoaded = messages !== null
+  useEffect(() => {
+    if (!historyLoaded || !initialText || sentInitial.current) return
+    sentInitial.current = true
+    send(initialText)
+  }, [historyLoaded, initialText]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const clear = async () => {
     await api.del('/chat')
     setMessages([])
+    chatChanged()
   }
 
   const last = messages?.[messages.length - 1]
+  const quickReplies =
+    !sending && messages
+      ? messages.length === 0
+        ? STARTERS
+        : last?.role === 'kubo'
+          ? last.suggestions
+          : []
+      : []
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={`min-h-0 flex-1 space-y-4 overflow-y-auto ${compact ? 'p-3' : 'pb-4'}`}>
-        {messages?.length === 0 && (
-          <div className="flex gap-3">
-            <KuboAvatar size={compact ? 32 : 40} />
-            <div className="rounded-2xl rounded-tl-sm border border-stone-200 bg-stone-50 px-4 py-3 text-sm dark:border-stone-800 dark:bg-stone-900">
-              <p className="font-medium">Hi! I'm Kubo.</p>
-              <p className="mt-1 text-stone-600 dark:text-stone-400">
-                I can sort your files, keep track of assignments, open apps, search the web and
-                play music. Try one of these, or just ask me something.
-              </p>
-            </div>
-          </div>
-        )}
-        {messages?.map((m) =>
-          m.role === 'user' ? (
-            <div key={m.id} className="flex justify-end">
-              <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-coral px-4 py-2 text-sm whitespace-pre-line text-stone-900">
-                {m.text}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={`mx-auto w-full max-w-3xl space-y-6 ${compact ? 'px-3 py-4' : 'px-4 py-8'}`}>
+          {messages?.length === 0 && (
+            <div className="flex gap-3">
+              <KuboGlyph size={compact ? 24 : 28} className="mt-0.5" />
+              <div>
+                <p className="font-semibold">Hi! I'm Kubo.</p>
+                <p className="mt-1 text-sm text-stone-500">
+                  I can sort your files, keep track of assignments, open apps, search the web and
+                  play music. Try one of these, or just ask me something.
+                </p>
               </div>
             </div>
-          ) : (
-            <KuboMessage
-              key={m.id}
-              m={m}
-              compact={compact}
-              speaking={speakingId === m.id}
-              onSpeak={canSpeak() ? () => toggleSpeaking(m) : undefined}
-            />
-          ),
-        )}
-        {sending && (
-          <div className="flex items-center gap-3">
-            <KuboAvatar size={compact ? 32 : 40} />
-            <span className="text-sm text-stone-500">
-              Kubo is thinking<span className="animate-pulse">…</span>
-            </span>
-          </div>
-        )}
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div ref={bottom} />
+          )}
+          {messages?.map((m) =>
+            m.role === 'user' ? (
+              <div key={m.id} className="flex justify-end">
+                <div
+                  className={`max-w-[85%] rounded-2xl rounded-br-md bg-stone-200 px-4 py-2.5 whitespace-pre-line dark:bg-stone-800 ${compact ? 'text-sm' : 'text-[15px]'}`}
+                >
+                  {m.text}
+                </div>
+              </div>
+            ) : (
+              <KuboMessage
+                key={m.id}
+                m={m}
+                compact={compact}
+                speaking={speakingId === m.id}
+                onSpeak={canSpeak() ? () => toggleSpeaking(m) : undefined}
+              />
+            ),
+          )}
+          {sending && (
+            <div className="flex items-center gap-3">
+              <KuboGlyph size={compact ? 24 : 28} />
+              <span className="text-sm text-stone-500">
+                Kubo is thinking<span className="animate-pulse">...</span>
+              </span>
+            </div>
+          )}
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <div ref={bottom} />
+        </div>
       </div>
 
-      {/* Quick replies: the latest suggestions, or starters on an empty chat. */}
-      {!sending && (messages?.length === 0 || (last?.role === 'kubo' && last.suggestions.length > 0)) && (
-        <div className={`flex flex-wrap gap-2 ${compact ? 'px-3 pb-2' : 'pb-3'}`}>
-          {(messages?.length === 0 ? STARTERS : last!.suggestions).map((s) => (
-            <button
-              key={s}
-              onClick={() => send(s)}
-              className="hover:border-accent hover:text-accent rounded-full border border-stone-300 px-3 py-1 text-xs dark:border-stone-700"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {listening && (
-        <p
-          role="status"
-          className={`flex items-center gap-2 text-xs text-red-600 ${compact ? 'px-3 pb-1' : 'pb-1'}`}
-        >
-          <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
-          Listening {Math.floor(listenSeconds / 60)}:{String(listenSeconds % 60).padStart(2, '0')}
-          {' · '}pause as much as you like. Tap stop when you're done, then press Send.
-        </p>
-      )}
-
-      <form
-        className={`flex items-end gap-2 border-t border-stone-200 dark:border-stone-800 ${compact ? 'p-3' : 'pt-3'}`}
-        onSubmit={(e) => {
-          e.preventDefault()
-          send(text)
-        }}
-      >
-        {canSpeak() && (
-          <button
-            type="button"
-            onClick={() => {
-              if (voice.speak) stopSpeaking()
-              setVoice({ speak: !voice.speak })
+      <div className={`mx-auto w-full max-w-3xl ${compact ? 'px-3 pb-3' : 'px-4 pb-4'}`}>
+        {/* Quick replies: the latest suggestions, or starters on an empty chat. Kept
+            clear of the corner where Kubo sits. */}
+        {quickReplies.length > 0 && (
+          <div className="flex flex-wrap gap-2 pr-28 pb-3">
+            {quickReplies.map((s) => (
+              <button
+                key={s}
+                onClick={() => send(s)}
+                className="rounded-full border border-stone-300 bg-stone-50 px-3 py-1 text-xs hover:border-accent hover:text-accent dark:border-stone-700 dark:bg-stone-900"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className={compact ? 'pt-8' : 'pt-12'}>
+          <MessageBox
+            value={text}
+            onChange={(t) => {
+              wake()
+              setText(t)
             }}
-            aria-label={voice.speak ? 'Mute Kubo' : 'Let Kubo speak'}
-            aria-pressed={voice.speak}
-            title={voice.speak ? 'Kubo reads replies aloud (click to mute)' : 'Kubo is muted'}
-            className={`rounded-full p-2 ${voice.speak ? 'text-accent' : 'text-stone-400'} hover:bg-stone-100 dark:hover:bg-stone-800`}
-          >
-            {voice.speak ? <SpeakerIcon /> : <SpeakerOffIcon />}
-          </button>
-        )}
-        {/* Grows with what you type or say, so every word stays visible.
-            Enter sends; Shift+Enter starts a new line. */}
-        <textarea
-          ref={input}
-          rows={1}
-          autoFocus={!compact}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault()
-              send(text)
+            onSend={() => send(text)}
+            kubo={kubo}
+            inputRef={input}
+            sending={sending}
+            compact={compact}
+            autoFocus={!compact}
+            placeholder="Reply to Kubo..."
+            dictation={canListen() ? { ...dictation, toggle: toggleMic } : null}
+            voice={
+              canSpeak()
+                ? {
+                    on: voice.speak,
+                    toggle: () => {
+                      if (voice.speak) stopSpeaking()
+                      setVoice({ speak: !voice.speak })
+                    },
+                  }
+                : null
             }
-          }}
-          placeholder={listening ? 'Listening… tap stop when you are done' : 'Ask Kubo anything…'}
-          aria-label="Message Kubo"
-          className={`focus:border-accent min-w-0 flex-1 resize-none rounded-2xl border bg-stone-50 px-4 py-2 text-sm leading-5 outline-none dark:bg-stone-950 ${listening ? 'border-red-400' : 'border-stone-300 dark:border-stone-700'}`}
-        />
-        {canListen() && (
-          <button
-            type="button"
-            onClick={toggleMic}
-            disabled={sending}
-            aria-label={listening ? 'Stop listening' : 'Talk to Kubo'}
-            aria-pressed={listening}
-            title={listening ? 'Stop listening (your words stay in the box)' : 'Talk to Kubo'}
-            className={`rounded-full p-2 disabled:opacity-50 ${listening ? 'bg-red-500 text-white hover:bg-red-600' : 'text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800'}`}
-          >
-            {listening ? <StopIcon /> : <MicIcon />}
-          </button>
-        )}
-        <button
-          type="submit"
-          disabled={!text.trim() || sending}
-          className="h-9 rounded-full bg-stone-900 px-4 text-sm font-semibold text-stone-50 hover:bg-stone-700 disabled:opacity-40 dark:bg-sun dark:text-stone-900 dark:hover:bg-butter"
-        >
-          Send
-        </button>
-        {!compact && messages && messages.length > 0 && (
-          <button
-            type="button"
-            onClick={clear}
-            className="text-xs text-stone-500 hover:underline"
-            title="Clear the conversation"
-          >
-            Clear
-          </button>
-        )}
-      </form>
+            extra={
+              !compact && messages && messages.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={clear}
+                  className="rounded-lg px-2 py-1.5 text-xs text-stone-500 hover:bg-stone-200 hover:text-stone-900 dark:hover:bg-stone-700 dark:hover:text-stone-100"
+                  title="Clear the conversation"
+                >
+                  Clear
+                </button>
+              ) : null
+            }
+          />
+        </div>
+      </div>
     </div>
   )
 }
@@ -328,48 +286,55 @@ function KuboMessage({
 }) {
   return (
     <div className="flex gap-3">
-      <div className={speaking ? 'animate-pulse' : ''}>
-        <KuboAvatar size={compact ? 32 : 40} />
-      </div>
-      <div className="min-w-0 max-w-[90%] space-y-2">
+      <KuboGlyph size={compact ? 24 : 28} className={`mt-0.5 ${speaking ? 'animate-pulse' : ''}`} />
+      <div className="min-w-0 flex-1 space-y-2.5">
         <div className="group flex items-start gap-1">
-          <div className="rounded-2xl rounded-tl-sm border border-stone-200 bg-stone-50 px-4 py-2 text-sm whitespace-pre-line dark:border-stone-800 dark:bg-stone-900">
+          <p className={`min-w-0 leading-relaxed whitespace-pre-line ${compact ? 'text-sm' : 'text-[15px]'}`}>
             {m.text}
-          </div>
+          </p>
           {onSpeak && (
             <button
               onClick={onSpeak}
               aria-label={speaking ? 'Stop reading' : 'Read this aloud'}
               title={speaking ? 'Stop' : 'Read aloud'}
-              className={`mt-1 shrink-0 rounded-full p-1 ${speaking ? 'text-accent' : 'text-stone-400 opacity-0 group-hover:opacity-100 focus:opacity-100'} hover:bg-stone-100 dark:hover:bg-stone-800`}
+              className={`shrink-0 rounded-lg p-1 ${speaking ? 'text-accent' : 'text-stone-400 opacity-0 group-hover:opacity-100 focus:opacity-100'} hover:bg-stone-200 dark:hover:bg-stone-800`}
             >
               {speaking ? <StopIcon /> : <SpeakerIcon />}
             </button>
           )}
         </div>
 
+        {/* What Kubo actually did. */}
         {m.actions.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {m.actions.map((a, i) => (
-              <Badge key={i} tone={a.ok ? 'good' : 'bad'}>
-                {a.ok ? '✓' : '✕'}{' '}
+              <span
+                key={i}
+                className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-stone-300/70 bg-stone-50 px-2.5 py-1 text-xs text-stone-500 dark:border-stone-800 dark:bg-stone-900"
+              >
+                {a.ok ? (
+                  <CheckIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
+                ) : (
+                  <CloseIcon className="h-3.5 w-3.5 shrink-0 text-red-600" />
+                )}
+                <span className="sr-only">{a.ok ? 'Done: ' : 'Failed: '}</span>
                 {a.url ? (
-                  <a href={a.url} target="_blank" rel="noreferrer" className="hover:underline">
+                  <a href={a.url} target="_blank" rel="noreferrer" className="truncate hover:underline">
                     {a.label}
                   </a>
                 ) : (
-                  a.label
+                  <span className="truncate">{a.label}</span>
                 )}
-              </Badge>
+              </span>
             ))}
           </div>
         )}
 
         {m.tasks.length > 0 && (
-          <ul className="divide-y divide-stone-100 overflow-hidden rounded-lg border border-stone-200 bg-stone-50 text-sm dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-300/70 bg-stone-50 text-sm dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
             {m.tasks.map((t) => (
               <li key={t.id}>
-                <Link to="/tasks" className="flex items-center gap-2 px-3 py-2 hover:bg-stone-100 dark:hover:bg-stone-800/50">
+                <Link to="/tasks" className="flex items-center gap-2 px-3 py-2 hover:bg-stone-100 dark:hover:bg-stone-800">
                   <SubjectDot color={t.subject_color} />
                   <span className={`min-w-0 flex-1 truncate ${t.status === 'done' ? 'text-stone-400 line-through' : ''}`}>
                     {t.title}
@@ -390,13 +355,13 @@ function KuboMessage({
         )}
 
         {m.files.length > 0 && (
-          <ul className="divide-y divide-stone-100 overflow-hidden rounded-lg border border-stone-200 bg-stone-50 text-sm dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-300/70 bg-stone-50 text-sm dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
             {m.files.map((f) => (
               <li key={f.id}>
                 <button
                   onClick={() => api.post(`/files/${f.id}/open`)}
                   title={`Open ${f.filename}`}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-stone-100 dark:hover:bg-stone-800/50"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-stone-100 dark:hover:bg-stone-800"
                 >
                   <Badge>{typeLabel(f.doc_type)}</Badge>
                   <span className="min-w-0 flex-1 truncate">{f.title ?? f.filename}</span>

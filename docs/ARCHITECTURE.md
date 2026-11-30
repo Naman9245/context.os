@@ -85,7 +85,7 @@ flowchart LR
 | Reading files | PyMuPDF, Tesseract through pytesseract, python-docx, python-pptx | PDF text and page images, OCR for scans and photos, Office files |
 | Background work | watchdog, Python threads | folder watching, scans, reminder checks |
 | Notifications | `notify-send` (Linux), `osascript` (macOS), plyer (Windows) | Kubo's reminders |
-| UI | React 19, React Router 7, Vite 8, TypeScript 6, Tailwind CSS 4; Gabarito and Figtree fonts bundled through fontsource | single-page app styled by the design system in [DESIGN.md](DESIGN.md); Recharts 3 is installed for the Phase 04 charts |
+| UI | React 19, React Router 7, Vite 8, TypeScript 6, Tailwind CSS 4; Gabarito, Figtree and JetBrains Mono fonts bundled through fontsource | single-page app styled by the design system in [DESIGN.md](DESIGN.md); Recharts 3 is installed for the Phase 04 charts |
 | Voice | the browser's `speechSynthesis` and `webkitSpeechRecognition` | no downloads, no server work |
 | Chrome extension | Manifest V3 service worker (Chrome 116+) | reuses one tab per site, opens the first result |
 | Quality | pytest, ruff, vitest, oxlint, tsc, `node --test` | one command per part, all must pass |
@@ -129,9 +129,9 @@ context.os/
 │   └── tests/                   pytest suites and fixtures
 ├── frontend/src/
 │   ├── App.tsx                  routes
-│   ├── pages/                   Dashboard, Organize, Files, Tasks, Chat, Settings
-│   ├── components/              Layout, ChatPanel, Kubo, UpdateBanner, VoiceSettings, ExtensionSettings, ...
-│   └── lib/                     api.ts (fetch wrapper and types), voice.ts, labels.ts
+│   ├── pages/                   Home, Chat, Dashboard, Organize, Files, Tasks, Settings
+│   ├── components/              Layout, Sidebar, MessageBox, ChatPanel, Kubo, ui, UpdateBanner, ...
+│   └── lib/                     api.ts (fetch wrapper and types), voice.ts, pixelKubo.ts, prefs.ts, labels.ts, hooks
 ├── browser-extension/           Kubo for Chrome: manifest.json, background.js, kubo.js, tests
 ├── docs/                        ARCHITECTURE.md (this file), PLAN.md, DESIGN.md, ASSISTANT.md
 ├── CLAUDE.md                    working rules for contributors (AGENTS.md points to it)
@@ -424,19 +424,29 @@ it is never sent by itself. Preferences live in the browser's localStorage.
 
 | Route | Page | What it does |
 |---|---|---|
-| `/` | Dashboard | the day as a stack of colour bands (greeting, Kubo's briefing, files to organise, the library); assignment counts; what is coming up |
+| `/` | Home | chat-first: the greeting, the message box with Kubo on it, and cards for the next deadline, the files to sort and the last chat; a question asked here is sent on `/chat` |
+| `/chat` | Chat | the full conversation |
+| `/dashboard` | Dashboard | the day as a stack of bands (greeting, Kubo's briefing, files to organise, the library); assignment counts; what is coming up |
 | `/organize` | Organize | scan, review and edit the plan, approve, skip, undo recent batches |
-| `/files` | Files | the organised library by semester; open a file |
+| `/files` | Files | the organised library by semester; open a file; `?subject=` filters it (the sidebar's subjects link here) |
 | `/tasks` | Assignments | Kubo's questions, assignments soonest first, to-do lists |
 | `/progress` | placeholder | "Phase 4" |
-| `/chat` | Chat | the full conversation |
-| `/settings` | Settings | subjects, setup status, voice, the extension, a test notification |
+| `/settings` | Settings | your name, subjects, setup status, voice, the extension, a test notification |
 
-The look (colour tokens, fonts, shapes, the shared components) is described in
-[DESIGN.md](DESIGN.md); the tokens are in `src/index.css`. Wide screens get a
-dark navigation rail on the left, phones a bar along the bottom.
+The look (colour tokens, fonts, shapes, the shared components, the pixel Kubo)
+is described in [DESIGN.md](DESIGN.md); the tokens are in `src/index.css`.
+`Layout` puts `Sidebar` on the left of wide screens and in a drawer on phones.
+`MessageBox` is the one message box (Home, Chat and the corner panel), with a
+`PixelKubo` perched on it whose state follows the chat: working while a reply
+is on its way, listening with the mic on, happy after a command worked, asleep
+after two idle minutes. The frames are data in `lib/pixelKubo.ts`. Your name
+(for Home's greeting) and the voice settings live in the browser's
+localStorage (`lib/prefs.ts`, `lib/voice.ts`). After a message is
+sent or the chat cleared, `chatChanged()` (in `lib/api.ts`) tells the sidebar
+to reload its Recent list.
 
-The floating Kubo panel is on every page. `lib/api.ts` is a small typed
+On every page but Home and Chat, Kubo waits in the corner and opens the chat as
+a panel. `lib/api.ts` is a small typed
 `fetch` wrapper; in development Vite proxies `/api` to `127.0.0.1:8000`. In a
 production build, `UpdateBanner` compares the `build` id from `/api/health`
 with the one the page loaded with and offers a reload after a rebuild.
@@ -561,9 +571,9 @@ Every setting has a default; `.env.example` documents the common ones.
 
 | Part | Command (from the part's folder) | Tests |
 |---|---|---|
-| Backend | `python -m pytest -q` | 282 (one skips when Tesseract is not installed) |
+| Backend | `python -m pytest -q` | 283 (one skips when Tesseract is not installed) |
 | Backend lint | `ruff check src tests` | |
-| Frontend | `npm test` (vitest) | 31, for the pure voice and date helpers |
+| Frontend | `npm test` (vitest) | 38, for the pure helpers: voice, listening, dates, the pixel Kubo's frames, the greeting |
 | Frontend types and build | `npm run build` (tsc, then Vite) | |
 | Frontend lint | `npm run lint` (oxlint) | |
 | Extension | `node --test browser-extension/*.test.mjs` (from the repo root) | 13 |

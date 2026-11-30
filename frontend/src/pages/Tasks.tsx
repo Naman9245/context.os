@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import KuboCard, { KuboAvatar } from '../components/Kubo'
+import KuboCard, { KuboGlyph } from '../components/Kubo'
 import Page from '../components/Page'
 import { Button, Card, Notice, SubjectDot, inputClass } from '../components/ui'
 import { api, type Subject, type Task } from '../lib/api'
@@ -194,7 +194,7 @@ function QuestionCard({
 
   return (
     <div className="flex gap-3">
-      <KuboAvatar size={28} />
+      <KuboGlyph size={28} />
       <Card className="min-w-0 flex-1 py-3">
         {task.due_at && !changing ? (
           <>

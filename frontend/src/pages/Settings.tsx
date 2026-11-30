@@ -4,10 +4,13 @@ import ExtensionSettings from '../components/ExtensionSettings'
 import VoiceSettings from '../components/VoiceSettings'
 import { Badge, Button, Card, Notice, SubjectDot, inputClass } from '../components/ui'
 import { api, type Health, type Subject } from '../lib/api'
+import { loadName, saveName } from '../lib/prefs'
 
 const EMPTY = { name: '', code: '', aliases: '', semester: '' }
 
 export default function Settings() {
+  // A draft, so spaces can be typed between names; the saved name is trimmed.
+  const [nameDraft, setNameDraft] = useState(loadName)
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [health, setHealth] = useState<Health | null>(null)
   const [form, setForm] = useState(EMPTY)
@@ -61,8 +64,31 @@ export default function Settings() {
   }
 
   return (
-    <Page title="Settings" subtitle="Your subjects, and how ContextOS is set up.">
+    <Page title="Settings" subtitle="You, your subjects, and how ContextOS is set up.">
       <div className="space-y-6">
+        <section id="you" className="scroll-mt-20">
+          <h2 className="font-semibold">You</h2>
+          <p className="mb-3 text-sm text-stone-500">
+            What Kubo calls you on Home. Kept in this browser only.
+          </p>
+          <Card>
+            <label className="flex max-w-sm flex-col gap-1.5 text-sm">
+              <span className="font-medium">Your name</span>
+              <input
+                className={inputClass}
+                value={nameDraft}
+                maxLength={40}
+                placeholder="e.g. Naman"
+                autoComplete="given-name"
+                onChange={(e) => {
+                  setNameDraft(e.target.value)
+                  saveName(e.target.value)
+                }}
+              />
+            </label>
+          </Card>
+        </section>
+
         <section>
           <h2 className="font-semibold">Subjects</h2>
           <p className="mb-3 text-sm text-stone-500">
@@ -208,12 +234,12 @@ export default function Settings() {
                   </div>
                 </dd>
                 <dt className="text-stone-500">Watched folders</dt>
-                <dd className="font-mono text-xs">
+                <dd className="font-mono text-xs break-all">
                   {health.watch_dirs.join(', ')}
                   {health.watching ? '' : ' (not watching - scan manually)'}
                 </dd>
                 <dt className="text-stone-500">Library</dt>
-                <dd className="font-mono text-xs">{health.library_root}</dd>
+                <dd className="font-mono text-xs break-all">{health.library_root}</dd>
               </dl>
             </Card>
             <div className="mt-3">

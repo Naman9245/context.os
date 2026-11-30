@@ -1,12 +1,12 @@
 # Kubo: the robot theme
 
-**Status:** designed in Figma on 30 November 2026, not built. The current
-direction is **v2, the Robot UI** (section 2): the Claude app's layout in
-Kubo's own colours, with a small pixel Kubo that sits on the message box and
-works. v1, a pastel glass look, came first the same day and is kept for
-comparison (sections 5 to 7). The app still uses the cream look in
-[DESIGN.md](DESIGN.md) and still calls its assistant Khushi. This document is
-the brief for changing both.
+**Status:** designed in Figma on 30 November 2026 and built in the app the same
+day. The app's look is now **v2, the Robot UI** (section 2): the Claude app's
+layout in Kubo's own colours, with a small pixel Kubo that sits on the message
+box and works. The assistant is called Kubo everywhere. What was built, and what
+is left (mainly the 3D Kubo), is in the build plan (section 11); the rules for
+the built UI are in [DESIGN.md](DESIGN.md). v1, a pastel glass look, came first
+the same day and is kept for comparison (sections 5 to 7).
 
 - **Figma file:** [ContextOS - Kubo robot theme](https://www.figma.com/design/e3V0HbsOjVmCS1j99mEXqP),
   with pages Cover, Screens v2 · Robot, Kubo, Foundations, Components,
@@ -56,8 +56,9 @@ app. It lives on the **Screens v2 · Robot** page, with notes on the Notes page.
 ### Colours, only from Kubo
 
 A new **Robot** collection (28 variables) sits beside v1's Theme collection.
-Each variable's code syntax is the CSS name it should get, for example
-`var(--robot-bg-app)`.
+Each variable's code syntax in Figma reads like `var(--robot-bg-app)`; in the
+code they became Tailwind tokens instead (section 10), so existing classes kept
+working.
 
 | Variable | Dark (Kubo's screen) | Light (Kubo's shell) |
 |---|---|---|
@@ -295,46 +296,52 @@ Motion rules (both versions):
 
 | Design | Code |
 |---|---|
-| Robot variables (v2) | CSS variables named by their code syntax (`--robot-bg-app` and so on) in `frontend/src/index.css` (`@theme`); the light and dark switch already exists |
-| Sidebar, Home, Chat (v2) | `frontend/src/components/Layout.tsx` (the rail becomes the sidebar) and the chat page; the first screen becomes the chat-first Home |
-| Pixel Kubo, glyph and "Kubo says" | `frontend/src/components/Khushi.tsx` becomes `Kubo.tsx` |
-| Buttons, cards, badges | `frontend/src/components/ui.tsx` |
-| Icons | `frontend/src/components/icons.tsx`, plus the seven new ones |
-| Kubo's name in replies | `NAME` in `backend/src/contextos/agent/khushi.py` and the reply text in `agent/chat.py` |
-| Voice | `frontend/src/lib/voice.ts` (it prefers female voices today) |
+| Robot variables (v2) | Tailwind tokens in `frontend/src/index.css`: the `stone` scale is Kubo's greys (`bg/app` is `stone-100`, or `stone-950` in dark mode; `surface/card` is `stone-50` or `stone-900`; `surface/raised` is `stone-800` in dark), plus `screen`, `sidebar`, `glow`, `glow-soft` and `accent`. Dark mode follows the system through `prefers-color-scheme` |
+| Pixel Kubo colours | `--kubo-shell`, `-shade`, `-screen`, `-eye`, `-glow`, `-blush`, `-laptop` in `index.css` |
+| Sidebar, Home, Chat (v2) | `components/Sidebar.tsx`, `components/Layout.tsx` (sidebar, phone drawer, corner Kubo), `pages/Home.tsx`, `pages/Chat.tsx`, and `components/MessageBox.tsx` |
+| Pixel Kubo, glyph and "Kubo says" | `PixelKubo`, `KuboGlyph` and `KuboCard` in `components/Kubo.tsx`; the frames in `lib/pixelKubo.ts`; the loops in `index.css` |
+| Buttons, cards, badges | `components/ui.tsx` (`Card` tones card, screen, glow, shell; `Readout` for screen labels) |
+| Icons | `components/icons.tsx`, with Plus, Send, Panel, Close, Check and Chevron added |
+| Kubo's name in replies | `NAME` in `backend/src/contextos/agent/kubo.py` |
+| Voice | `frontend/src/lib/voice.ts` (it still prefers an Indian-English female voice; section 12) |
 
 ## 11. Build plan
 
-1. **Rename Khushi to Kubo** in the code, tests, extension and docs: about 290
-   mentions in 44 files. Two things need care:
-   - Saved chat messages store `role = "khushi"` (`ChatMessage` in `models.py`).
-     Migrate old rows to the new value at startup, or keep "khushi" as an
-     internal value. History must not break.
-   - Renaming "Khushi for Chrome" keeps the extension's ID, because the ID comes
-     from the key in `manifest.json`.
-2. **Robot tokens, fonts and effects** in `index.css`. Keep the cream theme until
-   the new one has been checked.
-3. **Pixel Kubo:** the eight frames as an SVG or CSS sprite, driven by the app's
-   events (section 4).
-4. **Layout and screens:** the sidebar, the chat-first Home with the message box
-   and its pickers, the recent cards, the chat page, the phone drawer.
+1. **Rename Khushi to Kubo** (done). Saved chat rows with `role = "khushi"` are
+   relabelled at startup (`db._rename_assistant`), "hey Khushi" still works,
+   and "Kubo for Chrome" kept the extension's ID (it comes from the key in
+   `manifest.json`).
+2. **Robot tokens, fonts and effects** (done) in `index.css`, with JetBrains
+   Mono added. The cream theme was replaced, not kept as a second theme; it is
+   in git history.
+3. **Pixel Kubo** (done): the eight frames as SVG rectangles, two frames per
+   loop swapped by CSS, driven by the chat's state (section 4).
+4. **Layout and screens** (done): the sidebar, the chat-first Home with the
+   message box and the recent cards, the chat page, the phone drawer, and Kubo
+   in the corner of the other pages. Not built yet from the design: Search in
+   the sidebar, the "Subject or folder" picker (and Kubo hopping onto it), Send
+   turning into Stop while Kubo works, and recent cards that scroll sideways on
+   phones (they stack instead).
 5. **Fix and merge the 3D model** into `kubo.glb` (section 3), and export the PNG
    stills from that same file.
 6. **The 3D Kubo** for big moments.
-7. **Check** every screen in light and dark at 375 px and 1440 px, contrast,
-   reduced motion, and the laptop's frame rate.
+7. **Check** (done for v2 on 30 November 2026): every page in light and dark at
+   375 px, about 460 px and 1440 px with no sideways scrolling, and 70 colour
+   pairs at AA (DESIGN.md). Reduced motion stops the loops in CSS but was not
+   tried in a browser, and the frame rate waits for the 3D Kubo.
 
 ## 12. Still open
 
 - **Kubo's voice and pronouns.** Khushi was "she", with a female Indian-English
-  voice. Should Kubo keep that voice, or get a new one?
-- **Default mode.** v2 is designed dark-first (Kubo's screen) with a light twin.
-  Follow the system setting, or start dark?
-- **The first screen.** v2 opens on the chat-first Home; the Dashboard becomes
-  one page in the sidebar. Is that right?
-- **The phone.** A sidebar drawer like the Claude app (v2), or v1's tab bar with
-  Kubo in the middle?
-- **The cream theme.** Replace it with v2, or keep it as a second theme in Settings?
+  voice. Kubo kept that voice for now and is "Kubo" or "it" in the text. Keep
+  the voice, or give Kubo a new one?
+
+Settled by building v2 as designed, and easy to change:
+
+- **Mode:** follows the system's light or dark setting.
+- **First screen:** the chat-first Home; the Dashboard is a page in the sidebar.
+- **Phone:** a sidebar drawer like the Claude app.
+- **Cream theme:** replaced by v2.
 
 ## 13. How this was made
 
