@@ -15,12 +15,18 @@ The assistant is called **Khushi** (she/her). Use that name in the chat UI,
 greetings and notifications. Simple commands ("open Spotify") must work
 without the LLM; the free-tier quota is saved for real understanding work.
 
+**Rename decided on 30 Nov 2026:** Khushi becomes **Kubo**, a TV-headed robot,
+everywhere (chat, greetings, notifications, voice). The code still says Khushi
+until the rename lands. The plan, including the saved `role = "khushi"` chat
+rows, is in [docs/KUBO.md](docs/KUBO.md).
+
 `AGENTS.md` is a symlink to this file. Edit this one.
 
 Full plan: [docs/PLAN.md](docs/PLAN.md). How the code fits together:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Keep both in step with the code.
 The hands-free assistant (voice control, desktop app, media sorting, WhatsApp)
-is planned in [docs/ASSISTANT.md](docs/ASSISTANT.md).
+is planned in [docs/ASSISTANT.md](docs/ASSISTANT.md). The robot theme built
+around Kubo (designed in Figma, not built yet) is in [docs/KUBO.md](docs/KUBO.md).
 
 ## Where things stand
 
@@ -205,6 +211,11 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
   `text-accent`, not coral, for small text. Check any new colour pair for 4.5:1.
 - Check new screens in light and dark mode and at 375px wide. A grid holding
   truncated text needs `grid-cols-1` on phones.
+- The next look is designed in `docs/KUBO.md` and Figma but not built. v2 is
+  the direction: the Claude app's layout (sidebar, chat-first home, one big
+  message box) in Kubo's colours (screen black, shell grey, eye white, one mint
+  glow), with a pixel Kubo sitting on the message box. Until it lands,
+  `docs/DESIGN.md` is the rule.
 
 ## Gemini free tier, as observed 2026-10-15
 

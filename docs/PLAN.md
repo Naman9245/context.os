@@ -60,6 +60,12 @@ Chrome and PDFs, an always-available desktop app, sorting photos and videos,
 WhatsApp) is planned in [ASSISTANT.md](ASSISTANT.md). Its section 8 proposes
 V0 to V2 before phase 04; that is decision 7 in section 13.
 
+The assistant is being renamed **Kubo** (a TV-headed robot mascot), and the app
+gets a robot theme: the Claude app's layout in Kubo's colours, with a pixel Kubo
+on the message box. Both are designed in [KUBO.md](KUBO.md), which has a
+seven-step build plan that starts with the rename. When to do it is decision 8
+in section 13.
+
 ```mermaid
 flowchart LR
   P04["04 Weekly progress"] --> P07["07 Exam mode"]
@@ -491,3 +497,5 @@ Every change, however small, meets all of these before it is committed.
 6. The first installer in phase 09: Windows or Linux?
 7. The hands-free assistant ([ASSISTANT.md](ASSISTANT.md)): start its V0 to V2
    before phase 04, or after it? Its own decisions are in its section 11.
+8. Kubo ([KUBO.md](KUBO.md)): do the rename and the robot theme before phase 04,
+   or after it? Its own open questions are in its section 12.

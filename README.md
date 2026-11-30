@@ -58,4 +58,6 @@ The file organiser, assignments with reminders, and Khushi's chat and voice work
 to end. Next: a weekly progress page, then starting with the laptop - see the
 [plan](docs/PLAN.md). How it is built: [architecture](docs/ARCHITECTURE.md).
 Where it is going: a hands-free, Hinglish-speaking Khushi that runs the laptop by
-voice, in the [assistant plan](docs/ASSISTANT.md).
+voice, in the [assistant plan](docs/ASSISTANT.md). Its next look: Kubo, a
+TV-headed robot that takes over from Khushi, in a Claude-style layout drawn in
+Kubo's own colours, in the [Kubo design](docs/KUBO.md).
