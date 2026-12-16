@@ -42,24 +42,30 @@ PRDs and the older plans disagree about order, the PRDs win.
 | 05 Kubo chat + local actions | done - rules-first intents (open apps/sites, play, search, what's due, add/finish tasks, find/open files, organise), LLM fallback picks one allowlisted action or answers study questions; chat history; Chat page, Home's message box, and Kubo's corner panel on the other pages |
 | 05b Voice | done - Kubo reads replies (and their task/file cards) aloud via the browser's speechSynthesis; mic button uses Chrome's SpeechRecognition (en-IN default); voice, speed, language in Settings, stored per browser |
 | Kubo v2 look | done - Khushi renamed Kubo; the Robot UI: sidebar and phone drawer, chat-first Home, pixel Kubo on the message box, Kubo's colours in light and dark (docs/DESIGN.md). The 3D Kubo is planned in docs/KUBO.md |
-| F0-F7 Foundation: bedrock, voice and ears, talk from anywhere, conversation, agent brain, learning loop, hands, ship it | next, F0 first - one PRD per phase in docs/prd |
+| F0 Bedrock | built 1 Dec 2026 on branch f0-bedrock - error ids and boundaries, the log file, request timing, the event log with feedback, Stop, safe migrations and daily backups, paged Files, Diagnostics, CI, Playwright; quality bar met on the 10,000-file fixture (docs/prd/F0-bedrock.md). CI runs on the first push |
+| F1-F7 Foundation: voice and ears, talk from anywhere, conversation, agent brain, learning loop, hands, ship it | next, F1 first - one PRD per phase in docs/prd |
 | 06-08 Notes search and RAG, exam mode, more inboxes | planned after the foundation - see docs/PLAN.md (04b is folded into F0 and F2, 09 into F7) |
 | V0-V9 Hands-free assistant: Hinglish voice, Chrome and PDF control, desktop app, media sorting, WhatsApp | regrouped into F1 to F6 - design in docs/ASSISTANT.md |
 
 ## Commands
 
 ```bash
-# backend (from backend/)
+# backend (from backend/). On Windows the venv's programs are in .venv\Scripts
+# (.venv\Scripts\python, .venv\Scripts\contextos) instead of .venv/bin.
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev,llm,ingest]"
-.venv/bin/contextos serve --reload          # API on :8000
-.venv/bin/python -m pytest -q && .venv/bin/ruff check src tests
+.venv/bin/contextos serve --reload          # API on :8000; log in DATA_DIR/logs/contextos.log
+.venv/bin/python -m pytest -q && .venv/bin/ruff check src tests scripts
 .venv/bin/python scripts/make_demo_files.py /tmp/demo/Downloads   # messy files to try it on
+.venv/bin/python scripts/e2e_server.py 8765  # the built app on fresh demo files, AI off
+.venv/bin/python scripts/make_big_fixture.py /tmp/big && .venv/bin/python scripts/bench.py /tmp/big
 
 # frontend (from frontend/)
 npm install
 npm run dev                                  # :5173, proxies /api to :8000
 npm run build                                # dist/ is then served by `contextos serve`
 npm test                                     # vitest: pure helpers like lib/voice.ts
+npm run build && npm run e2e                 # Playwright in the installed Chrome: 4 servers, 32 runs
+node e2e/perf/measure.mjs http://127.0.0.1:8790   # Files speed on a server running the big fixture
 
 # browser extension (from the repo root)
 node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try it in Chrome
@@ -81,6 +87,28 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
 - Heavy dependencies live in pyproject extras per phase (`llm`, `ingest`,
   `reminders`); import them lazily inside the module that needs them.
 - This machine has no NVIDIA GPU - keep everything CPU-friendly.
+
+## Bedrock (F0)
+
+- **Errors**: raise `HTTPException` for expected ones (404, 409); anything else
+  reaches `monitor.RequestMonitor`, which answers `{detail, error_id}` and logs
+  the trace under that id. Never catch and hide. In the app, show `String(e)`
+  (an `ApiError` is already a readable sentence), wrap a new independent card
+  or panel in `ErrorBoundary`, and leave uncaught failures to the toasts.
+- **Logs** (`DATA_DIR/logs/contextos.log`) never hold file contents, chat text
+  or keys. What the student said lives only in the event log (`events.py`), a
+  local table they can export and delete.
+- **Chat turns are traced**: a new tool call in `agent/chat.py` goes through
+  `_act`, so it is timed, recorded and stops on Stop. LLM calls inside a turn
+  are recorded by `llm/base.py` by themselves.
+- **Migrations** stay additive and run in one transaction (`db.init_db`); a new
+  index on a model is created on existing databases too.
+- **Big libraries**: page any list that grows with the library, never query per
+  row (batch with `IN` or `GROUP BY`), and check with
+  `scripts/make_big_fixture.py` + `scripts/bench.py` (target: p95 under 200 ms).
+- **Never point a script or a debug run at the real `~/.contextos`**: use
+  `scripts/e2e_server.py`, or `Settings(_env_file=None, data_dir=<temp>)`.
+  Starting the app runs migrations, backups and the folder watcher.
 
 ## How the organiser decides (Phase 02)
 

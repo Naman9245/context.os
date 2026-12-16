@@ -67,6 +67,37 @@ models (F5).
 
 ## Requirements
 
+**F4.0 (P0) The engine, picked by a trial.** The first step of F4, before the
+loop is built for real: the same tasks built four ways, about three days of
+part-time work, and the simplest engine that passes everything wins. A
+framework has to earn its weight on an ordinary laptop.
+
+| Engine | What it would do for Kubo |
+|---|---|
+| Our own loop | `agent/loop.py`, a few hundred lines over today's `llm/base.py` and the tool registry: nothing new to install, every line ours to keep |
+| PydanticAI | an agent with typed tools and answers that are our own Pydantic models (as `ChatPlan` is today), invalid answers retried, Gemini, Groq and Claude behind one interface, test models for CI with the AI off, and MCP tools |
+| LangGraph | the loop as a graph (plan, act, check, decide), with pauses for a question or a yes (`interrupt`, for F4.3 and F4.9), and a SQLite checkpointer so background tasks survive a restart (F4.6, F4.12) |
+| LangGraph and PydanticAI together | LangGraph runs the task's flow (its state, pauses and resume) and a PydanticAI agent does each step's thinking and tool calls |
+
+The trial tasks run against F4.11's pretend laptop: the three stories above
+(the viva, "Downloads saaf kar do", this week's reminders), a "ruko" halfway
+through, and a pretend level 3 tool that must ask and treat silence as no.
+
+| Measure | Why it matters |
+|---|---|
+| AI requests and time per task; time to the first visible step | free quotas, and this phase's quality bar (4 requests, 3 s) |
+| What it adds to install, start-up and idle memory | old laptops, and F0's 300 MB idle limit |
+| Code we write and keep | the maintenance cost |
+| The free-tier layer stays underneath, unchanged | the model chain, honest busy, quota and offline messages, the cache, F0's event log tracing and Stop |
+| Tests with a fake AI in CI, no network, CPU only | the rule every phase follows |
+| Stop, questions in the middle, level 3, background work, resume after a restart | F4.1, F4.3, F4.6, F4.9 and F4.12 |
+| Licence, release churn over the last year, MCP | how safe it is to depend on |
+
+Whichever engine wins, these stay ours: the LLM layer (`llm/`), the tool
+registry with its levels and the guard, the allowlist, the event log and Stop.
+The engine sits behind our own loop interface, so it can be swapped later. The
+result, with its numbers, is written into this PRD before F4.1 starts.
+
 **F4.1 (P0) The loop.** Understand, plan, act, look at the result, decide the
 next step, check, report. The plan is shown first when a task has more than two
 steps or changes anything. Limits on steps (12), time (2 minutes by default) and
@@ -146,9 +177,11 @@ again after the laptop restarts.
 
 - The design is ASSISTANT.md V7, section 4.3 (the control ladder) and section 7
   (safety and privacy).
-- `agent/loop.py` runs the loop over the registry in `agent/tools.py`, using the
-  providers' tool-calling. Today's `ChatPlan` becomes the one-step case, and
-  rules commands still never reach the AI.
+- First the trial (F4.0): our own loop, PydanticAI, LangGraph, and the two
+  together, on the same tasks and measures.
+- `agent/loop.py` runs the loop over the registry in `agent/tools.py` with the
+  engine the trial picks, using the providers' tool-calling. Today's `ChatPlan`
+  becomes the one-step case, and rules commands still never reach the AI.
 - Background tasks run in a job table and worker thread, as the scan job does.
 
 ## Done when
@@ -169,6 +202,7 @@ again after the laptop restarts.
 | The AI picks the wrong tool | the plan is shown first, every step is checked, and the test set catches regressions |
 | A loop runs away | limits on steps, time and requests |
 | Prompt injection | content is data; level 3 always asks |
+| A framework's API changes under us, or it stops being maintained | versions pinned; the engine stays behind our own loop interface, so it can be swapped; the free-tier layer and the guard never depend on it |
 
 ## Open questions
 
@@ -176,3 +210,6 @@ again after the laptop restarts.
    something?
 2. Add Claude as a brain now, knowing each student would pay for their own key?
 3. How long may a background task run before Kubo checks in with you?
+4. Which engine runs the loop: our own, PydanticAI, LangGraph, or LangGraph
+   with PydanticAI? Settled by the trial (F4.0), at the student's request of
+   1 December 2026 to try both frameworks.

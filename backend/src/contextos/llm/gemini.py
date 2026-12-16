@@ -87,7 +87,7 @@ class GeminiProvider(LLMProvider):
                 body = self._body(model, system, prompt, json_mode)
                 r = self._client.post(API.format(model=model), headers=self._headers, json=body)
         except httpx.TransportError as e:
-            raise TransientLLMError(f"network error: {e}") from e
+            raise TransientLLMError(f"network error: {e}", network=True) from e
 
         if r.status_code == 429:
             delay = retry_delay(r)

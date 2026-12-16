@@ -40,17 +40,23 @@ class SubjectOut(SubjectIn):
     documents: int = 0
 
 
-def _out(session: Session, s: Subject) -> SubjectOut:
-    n = session.exec(
-        select(func.count()).select_from(Document).where(Document.subject_id == s.id)
-    ).one()
+def _out(session: Session, s: Subject, count: int | None = None) -> SubjectOut:
+    if count is None:
+        count = session.exec(
+            select(func.count()).select_from(Document).where(Document.subject_id == s.id)
+        ).one()
     return SubjectOut(id=s.id, name=s.name, code=s.code, aliases=s.aliases or [],
-                      semester=s.semester, color=s.color, documents=n)
+                      semester=s.semester, color=s.color, documents=count)
 
 
 @router.get("", response_model=list[SubjectOut])
 def list_subjects(session: Session = Depends(get_session)) -> list[SubjectOut]:
-    return [_out(session, s) for s in session.exec(select(Subject).order_by(Subject.name))]
+    # Every subject's file count in one query, not one query per subject.
+    counts = dict(session.exec(select(Document.subject_id, func.count())
+                               .where(Document.subject_id.is_not(None))
+                               .group_by(Document.subject_id)).all())
+    return [_out(session, s, counts.get(s.id, 0))
+            for s in session.exec(select(Subject).order_by(Subject.name))]
 
 
 @router.post("", response_model=SubjectOut, status_code=201)

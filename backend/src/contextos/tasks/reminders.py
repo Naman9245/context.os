@@ -7,7 +7,6 @@ catch-up ("due in 2 days") rather than every missed one at once.
 from __future__ import annotations
 
 import logging
-import threading
 from collections.abc import Callable
 from datetime import date, datetime
 
@@ -74,30 +73,3 @@ def run_reminders(session: Session, *, now: datetime, offsets: list[int], send: 
             session.commit()
             sent_titles.append(title)
     return sent_titles
-
-
-class ReminderLoop:
-    """Checks for due reminders now and then every few minutes, on a daemon thread."""
-
-    def __init__(self, check: Callable[[], object], every_seconds: float):
-        self._check = check
-        self._every = every_seconds
-        self._stop = threading.Event()
-        self._thread: threading.Thread | None = None
-
-    def start(self) -> None:
-        self._thread = threading.Thread(target=self._loop, name="kubo-reminders", daemon=True)
-        self._thread.start()
-
-    def _loop(self) -> None:
-        while not self._stop.is_set():
-            try:
-                self._check()
-            except Exception:
-                log.exception("reminder check failed")
-            self._stop.wait(self._every)
-
-    def stop(self) -> None:
-        self._stop.set()
-        if self._thread is not None:
-            self._thread.join(timeout=5)

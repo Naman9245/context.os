@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -19,16 +20,34 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if args.command == "serve":
+        from contextos import logs
+
+        # Started without a console (pythonw, start on login) there is no stdout or
+        # stderr, and Uvicorn would crash writing to them: send them to the log.
+        logs.adopt_missing_streams()
+
         import uvicorn
 
         from contextos.config import get_settings
 
         settings = get_settings()
+        # The server (and a --reload child, through the environment) must know the
+        # port it really runs on: the Chrome extension only knows 8000.
+        settings.host = args.host or settings.host
+        settings.port = args.port or settings.port
+        os.environ.update(HOST=settings.host, PORT=str(settings.port))
+        # Log to the file from the first line. With --reload the server runs in a
+        # child process that opens the file itself, so this one only prints.
+        logs.setup(settings.data_dir, to_file=not args.reload)
         uvicorn.run(
             "contextos.main:app",
-            host=args.host or settings.host,
-            port=args.port or settings.port,
+            host=settings.host,
+            port=settings.port,
             reload=args.reload,
+            # Our own logging (logs.py) instead of Uvicorn's, which needs a console.
+            # Every request is timed by monitor.py, so Uvicorn's access log is off.
+            log_config=None,
+            access_log=False,
         )
     elif args.command == "init-db":
         from contextos.db import get_engine, init_db

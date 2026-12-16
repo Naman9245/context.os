@@ -93,6 +93,19 @@ Hindi voices) and Piper on the laptop; and one or two online voices that sound
 natural in Indian English and Hinglish (Sarvam's Bulbul, Gemini's speech
 generation), with terms and free limits checked when the phase starts.
 
+Also in the bake-off, at the student's suggestion (1 December 2026): Resemble
+AI's **Chatterbox** (MIT). It is expressive (an "exaggeration" control that
+could follow Kubo's moods; `[laugh]` and `[chuckle]` tags in its Turbo and Nano
+models) and its Multilingual V3 speaks Hindi, with a Hindi-only finetune too.
+Against it, from its README: it has been retired and unmaintained since August
+2026; it is tested on Python 3.11 with pinned PyTorch, so it would run as its
+own process, not inside the backend; Hindi needs the 500M multilingual model,
+likely slower than real time on this laptop's four cores (Nano, 110M, is the
+CPU model but English only: "3x realtime on 8 CPU cores"); it takes one
+language per sentence, so Hinglish may sound off; and its voice comes from a
+~10-second reference clip, which must be a voice we have the right to use. It
+is measured like the others: by ear, and by time to first sound on this laptop.
+
 **F1.7 (P0) Speaking like a person.** A text normaliser runs before every voice:
 
 | Written | Spoken |

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Badge, Card } from './ui'
+import { Badge, Card, Notice } from './ui'
 import { api, type Health } from '../lib/api'
 
 /** Status and install steps for the "Kubo for Chrome" extension. */
@@ -31,6 +31,16 @@ export default function ExtensionSettings({ initial }: { initial: Health }) {
             <Badge>not installed</Badge>
           )}
         </div>
+        {health.port !== health.extension_port && (
+          <div className="mt-3">
+            <Notice>
+              ContextOS is running on port {health.port}, but the extension only connects to port{' '}
+              {health.extension_port}. Start it on port {health.extension_port} (
+              <code className="font-mono">PORT={health.extension_port}</code> in{' '}
+              <code className="font-mono">backend/.env</code>) to use the extension.
+            </Notice>
+          </div>
+        )}
         {!health.browser_extension && (
           <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
             <li>

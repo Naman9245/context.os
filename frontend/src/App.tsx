@@ -3,6 +3,7 @@ import Layout from './components/Layout'
 import Page, { ComingSoon } from './components/Page'
 import Chat from './pages/Chat'
 import Dashboard from './pages/Dashboard'
+import Diagnostics from './pages/Diagnostics'
 import Files from './pages/Files'
 import Home from './pages/Home'
 import Organize from './pages/Organize'
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="organize" element={<Organize />} />
           <Route path="files" element={<Files />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="settings/diagnostics" element={<Diagnostics />} />
           <Route path="tasks" element={<Tasks />} />
           <Route path="chat" element={<Chat />} />
           {PLACEHOLDERS.map((p) => (

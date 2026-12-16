@@ -19,3 +19,10 @@ frontend/dist/
 .vscode/
 .idea/
 .DS_Store
+
+# End-to-end test output (npm run e2e)
+frontend/playwright-report/
+frontend/test-results/
+
+# Local launch settings for the Claude app's preview
+.claude/launch.json

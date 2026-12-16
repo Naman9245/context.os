@@ -4,13 +4,17 @@ Browsers write a download under a temporary name (.crdownload, .part) and
 rename it when it finishes, and some write the final name and keep
 appending. Either way a burst of events arrives, so we wait for a few
 quiet seconds before scanning.
+
+Subfolders are watched too, down to SCAN_MAX_DEPTH levels like the scan
+itself, but never the library: it can sit inside Downloads, and the files the
+organiser moves there must not set off another scan.
 """
 
 from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from contextos.ingest.scanner import is_candidate
@@ -20,16 +24,30 @@ log = logging.getLogger(__name__)
 
 class FolderWatcher:
     def __init__(self, folders: list[Path], on_change: Callable[[], object],
-                 debounce_seconds: float = 3.0):
-        self.folders = [f for f in folders if f.is_dir()]
+                 debounce_seconds: float = 3.0, *, max_depth: int = 0,
+                 exclude: Iterable[Path] = ()):
+        self.folders = [f.resolve() for f in folders if f.is_dir()]
         self.on_change = on_change
         self.debounce_seconds = debounce_seconds
+        self.max_depth = max(0, max_depth)
+        self.exclude = [e.resolve() for e in exclude]
         self._timer: threading.Timer | None = None
         self._lock = threading.Lock()
         self._observer = None
 
+    def wanted(self, path: Path) -> bool:
+        """A file the scan would pick up: within max_depth of a watched folder,
+        and not inside the library."""
+        path = path.resolve()
+        if any(path.is_relative_to(e) for e in self.exclude):
+            return False
+        for folder in self.folders:
+            if path.is_relative_to(folder):
+                return len(path.parent.parts) - len(folder.parts) <= self.max_depth
+        return False
+
     def _poke(self, path: str) -> None:
-        if not is_candidate(Path(path)):
+        if not is_candidate(Path(path)) or not self.wanted(Path(path)):
             return
         with self._lock:
             if self._timer is not None:
@@ -61,11 +79,11 @@ class FolderWatcher:
 
         observer = Observer()
         for folder in self.folders:
-            observer.schedule(Handler(), str(folder), recursive=False)
+            observer.schedule(Handler(), str(folder), recursive=self.max_depth > 0)
         observer.daemon = True
         observer.start()
         self._observer = observer
-        log.info("watching %s", ", ".join(map(str, self.folders)))
+        log.info("watching %d folder(s), %d level(s) deep", len(self.folders), self.max_depth)
         return True
 
     @property

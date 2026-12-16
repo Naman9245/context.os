@@ -34,7 +34,8 @@ its design, its tests and what "done" means. How the current code works is in
 | 05 Kubo chat and local actions | rules-first commands, AI fallback, allowlisted actions, Chrome extension | done |
 | 05b Voice | spoken replies, Chrome mic | done |
 | Kubo v2 look | Khushi renamed Kubo; the Robot UI with a sidebar, a chat-first Home and the pixel Kubo ([KUBO.md](KUBO.md)) | done; the 3D Kubo is planned |
-| F0-F7 Foundation | no crashes or lag, voice and ears, talk from anywhere, conversation, agent, learning loop, hands, installer | **next**, one PRD per phase in [prd/README.md](prd/README.md) |
+| F0 Bedrock | error ids and error cards, the log file, request timing, the event log and feedback, Stop, safe migrations and backups, paged Files, Diagnostics, CI, end-to-end tests ([prd/F0-bedrock.md](prd/F0-bedrock.md)) | built 1 December 2026; CI runs on the first push |
+| F1-F7 Foundation | voice and ears, talk from anywhere, conversation, agent, learning loop, hands, installer | **next**, one PRD per phase in [prd/README.md](prd/README.md) |
 | 06-08 | notes search, exam mode, more inboxes | planned in sections 6-8 (04b and 09 are now part of the foundation) |
 
 Checked on 30 October 2026 on Windows: 282 backend tests (281 pass, one skips
@@ -48,6 +49,12 @@ v2, the Robot UI; [DESIGN.md](DESIGN.md) now describes v2. Checked the same day:
 283 backend tests (282 pass, one skips without Tesseract), 38 frontend tests
 and 13 extension tests, all green; ruff clean; the frontend builds.
 
+On 1 December 2026 F0, the bedrock, was built. Checked the same day on Windows:
+326 backend tests (325 pass, one skips without Tesseract), 51 frontend tests,
+13 extension tests and 32 end-to-end runs (8 flows, light and dark, 375 and
+1440 px), all green; ruff and oxlint clean; every number in F0's quality bar
+met on a 10,000-file library.
+
 ## 3. Roadmap
 
 **First, the foundation.** Since 30 November 2026 the next phases are F0 to F7,
@@ -59,7 +66,7 @@ into F7. The feature phases below follow the foundation.
 | Order | Phase | Goal | Rough size | Needs |
 |---|---|---|---|---|
 | 1 | 04 Weekly progress | see and steer the week | M | the foundation |
-| 2 | 04b Always on, everywhere | now part of F0 and F2 | | |
+| 2 | 04b Always on, everywhere | items 2 to 7 done in F0; item 1 (start on login) is in F2 | | |
 | 3 | 06 Search and ask your notes | find answers in your own files, with the page | M-L | |
 | 4 | 07 Exam mode | prepare for exams with a plan | L | 04, 06 |
 | 5 | 08 More inboxes | deadlines from WhatsApp, Classroom and Gmail; calendar export | M | |

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Page from '../components/Page'
+import EventLog from '../components/EventLog'
 import ExtensionSettings from '../components/ExtensionSettings'
 import VoiceSettings from '../components/VoiceSettings'
-import { Badge, Button, Card, Notice, SubjectDot, inputClass } from '../components/ui'
+import { ArrowCircle, Badge, Button, Card, Notice, SubjectDot, inputClass } from '../components/ui'
 import { api, type Health, type Subject } from '../lib/api'
 import { loadName, saveName } from '../lib/prefs'
 
@@ -209,7 +211,7 @@ export default function Settings() {
                   ) : (
                     <>
                       Not installed - run{' '}
-                      <code className="font-mono">sudo apt install tesseract-ocr</code>
+                      <code className="font-mono break-all">{health.ocr_install}</code>
                     </>
                   )}
                 </dd>
@@ -250,6 +252,25 @@ export default function Settings() {
             </div>
           </section>
         )}
+
+        <EventLog />
+
+        <section>
+          <h2 className="mb-3 font-semibold">Diagnostics</h2>
+          <Link
+            to="/settings/diagnostics"
+            className="group flex items-center gap-4 rounded-2xl border border-stone-300/70 bg-stone-50 p-5 transition hover:border-stone-400 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-stone-600"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Is everything healthy?</span>
+              <span className="mt-1 block text-sm text-stone-500">
+                Version, the AI's status, the slowest requests and the latest errors, with a report
+                to copy into a bug report.
+              </span>
+            </span>
+            <ArrowCircle />
+          </Link>
+        </section>
       </div>
     </Page>
   )

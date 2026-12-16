@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import date, datetime
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, TypeAdapter
 from sqlmodel import Session, select
 
 from contextos.agent.kubo import NAME, build_briefing
@@ -125,12 +125,22 @@ def _one(session: Session, task: Task) -> TaskOut:
     return tasks_out(session, [task])[0]
 
 
+_TASK_LIST = TypeAdapter(list[TaskOut])
+_LIST_FIELDS = (Task.id, Task.title, Task.notes, Task.subject_id, Task.due_at, Task.status,
+                Task.source, Task.source_document_id, Task.completed_at)
+
+
 @router.get("/tasks", response_model=list[TaskOut])
-def list_tasks(session: Session = Depends(get_session)) -> list[TaskOut]:
-    tasks = session.exec(select(Task).where(Task.status != TaskStatus.dismissed)).all()
+def list_tasks(session: Session = Depends(get_session)) -> Response:
+    # Plain rows with the fields tasks_out reads, not ORM objects: building a
+    # thousand Task objects is most of the cost of a long list.
+    rows = session.exec(select(*_LIST_FIELDS).where(Task.status != TaskStatus.dismissed)).all()
     # Soonest first; undated last; done ones by when they were finished.
-    tasks = sorted(tasks, key=lambda t: (t.due_at is None, t.due_at or datetime.max, t.id))
-    return tasks_out(session, tasks)
+    rows = sorted(rows, key=lambda t: (t.due_at is None, t.due_at or datetime.max, t.id))
+    # Written straight to JSON: the list is already checked as it is built, and a
+    # thousand assignments checked again on the way out would cost as much again.
+    return Response(_TASK_LIST.dump_json(tasks_out(session, rows)),
+                    media_type="application/json")
 
 
 @router.post("/tasks", response_model=TaskOut, status_code=201)

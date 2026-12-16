@@ -30,8 +30,8 @@ ingest = [
     "python-pptx>=1.0",
     "watchdog>=5.0",
 ]
-# Phase 03. Reminder scheduling and desktop notifications.
-reminders = ["apscheduler>=3.10,<4", "plyer>=2.1"]
+# Phase 03. Desktop notifications (reminders are checked by a plain thread).
+reminders = ["plyer>=2.1"]
 dev = ["pytest>=8.0", "ruff>=0.6", "httpx>=0.27"]
 
 [project.scripts]

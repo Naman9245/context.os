@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time
+from typing import NamedTuple
 
 from sqlmodel import Session, select
 
@@ -98,12 +99,27 @@ def set_due(task: Task, due: date | None) -> None:
         task.reminded_days = []  # a new date means fresh reminders
 
 
-def steps_for(session: Session, task_ids: list[int]) -> dict[int, list[TaskStep]]:
-    out: dict[int, list[TaskStep]] = {}
+class StepRow(NamedTuple):
+    id: int
+    task_id: int
+    text: str
+    done: bool
+    written_by: str
+
+
+def steps_for(session: Session, task_ids: list[int]) -> dict[int, list[StepRow]]:
+    """Each task's to-do steps, in order. Plain rows, not ORM objects: a long list of
+    assignments has thousands of steps, and building objects for them is slow."""
+    out: dict[int, list[StepRow]] = {}
     if task_ids:
-        for s in session.exec(select(TaskStep).where(TaskStep.task_id.in_(task_ids))
-                              .order_by(TaskStep.position, TaskStep.id)).all():
-            out.setdefault(s.task_id, []).append(s)
+        rows = session.exec(
+            select(TaskStep.id, TaskStep.task_id, TaskStep.text, TaskStep.done,
+                   TaskStep.written_by)
+            .where(TaskStep.task_id.in_(task_ids)).order_by(TaskStep.position, TaskStep.id)
+        ).all()
+        for row in rows:
+            step = StepRow(*row)
+            out.setdefault(step.task_id, []).append(step)
     return out
 
 

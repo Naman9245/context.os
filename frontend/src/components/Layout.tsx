@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import ChatPanel from './ChatPanel'
+import ErrorBoundary from './ErrorBoundary'
 import { CloseIcon, PanelIcon, PlusIcon } from './icons'
 import { KuboGlyph, PixelKubo } from './Kubo'
 import Sidebar from './Sidebar'
+import Toaster from './Toaster'
 import UpdateBanner from './UpdateBanner'
 
 export default function Layout() {
@@ -31,9 +33,12 @@ export default function Layout() {
   return (
     <div className="min-h-dvh md:flex">
       <UpdateBanner />
+      <Toaster />
       {/* Wide screens: the sidebar. Phones: a top bar, and the same sidebar as a drawer. */}
       <aside className="hidden md:sticky md:top-0 md:block md:h-dvh md:w-72 md:shrink-0">
-        <Sidebar />
+        <ErrorBoundary area="panel" label="Sidebar" resetKey={pathname}>
+          <Sidebar />
+        </ErrorBoundary>
       </aside>
       <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-stone-300/70 bg-stone-100/90 px-2 backdrop-blur md:hidden dark:border-stone-800 dark:bg-stone-950/90">
         <button
@@ -62,13 +67,18 @@ export default function Layout() {
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="absolute inset-0 bg-stone-950/50" onClick={() => setDrawer(false)} />
           <div className="absolute inset-y-0 left-0 w-[86%] max-w-xs shadow-2xl motion-safe:animate-slide-in">
-            <Sidebar onClose={() => setDrawer(false)} />
+            <ErrorBoundary area="panel" label="Menu">
+              <Sidebar onClose={() => setDrawer(false)} />
+            </ErrorBoundary>
           </div>
         </div>
       )}
 
       <main className="min-w-0 flex-1">
-        <Outlet />
+        {/* One page failing shows its error card; the sidebar and other pages still work. */}
+        <ErrorBoundary area="page" label={`page ${pathname}`} resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       {kuboInCorner && (
@@ -93,7 +103,9 @@ export default function Layout() {
                 </button>
               </div>
               <div className="min-h-0 flex-1">
-                <ChatPanel compact />
+                <ErrorBoundary area="panel" label="Kubo's corner panel">
+                  <ChatPanel compact />
+                </ErrorBoundary>
               </div>
             </div>
           )}

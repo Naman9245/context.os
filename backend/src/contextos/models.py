@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 
 from pydantic import NaiveDatetime
-from sqlalchemy import JSON, Column
+from sqlalchemy import JSON, Column, Index
 from sqlmodel import Field, SQLModel
 
 
@@ -70,6 +70,12 @@ class Subject(SQLModel, table=True):
 
 
 class Document(SQLModel, table=True):
+    # The Files list reads this index instead of the table: with ten thousand files
+    # that halves the time (F0.9). It also serves lookups by status.
+    __table_args__ = (
+        Index("ix_document_listing", "status", "semester", "subject_id", "title", "filename"),
+    )
+
     id: int | None = Field(default=None, primary_key=True)
     sha256: str = Field(index=True, unique=True)
     original_path: str
@@ -79,7 +85,7 @@ class Document(SQLModel, table=True):
     size_bytes: int = 0
     mtime: float = 0.0
     doc_type: DocType = DocType.other
-    subject_id: int | None = Field(default=None, foreign_key="subject.id")
+    subject_id: int | None = Field(default=None, foreign_key="subject.id", index=True)
     title: str | None = None
     semester: str | None = None
     confidence: float = 0.0
@@ -114,7 +120,7 @@ class Task(SQLModel, table=True):
     # Every other timestamp in this file is a UTC instant.
     due_at: NaiveDatetime | None = Field(default=None, index=True)
     source: TaskSource = TaskSource.manual
-    source_document_id: int | None = Field(default=None, foreign_key="document.id")
+    source_document_id: int | None = Field(default=None, foreign_key="document.id", index=True)
     status: TaskStatus = Field(default=TaskStatus.todo, index=True)
     created_at: datetime = Field(default_factory=utcnow)
     completed_at: datetime | None = None
@@ -164,3 +170,47 @@ class ChatMessage(SQLModel, table=True):
     # Kubo's extras: actions taken, task/file ids to show as cards, suggestions.
     payload: dict | None = Field(default=None, sa_column=Column(JSON))
     created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class Event(SQLModel, table=True):
+    """One thing the student asked Kubo, and how it went: the event log.
+
+    Kubo learns from these later (F5). They never leave the laptop, are kept
+    EVENT_LOG_DAYS days and at most EVENT_LOG_MAX_ROWS rows, and Settings can
+    export or delete them all.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    at: datetime = Field(default_factory=utcnow, index=True)
+    source: str = "typed"  # typed | voice | orb
+    text: str  # what the student asked
+    # Who understood it: "rules", or "ai" when the AI was asked (F5 adds "model").
+    route: str = "rules"
+    intent: str | None = None  # what Kubo took it to mean: "open", "play,search"...
+    actions: list[dict] | None = Field(default=None, sa_column=Column(JSON))  # [{label, ok}]
+    # ok | failed (an action failed, or the AI could not answer) | unclear (Kubo
+    # couldn't help) | stopped (the student pressed Stop) | error (a bug: see error_id)
+    outcome: str = "ok"
+    total_ms: float = 0.0
+    # Each stage of the turn: [{"stage": "rules" | "ai" | "act", "ms": ..., ...}]
+    stages: list[dict] | None = Field(default=None, sa_column=Column(JSON))
+    ai_requests: int = 0
+    reply_id: int | None = Field(default=None, index=True)  # Kubo's ChatMessage
+    feedback: str | None = None  # "up" | "down"
+    correction: str | None = None  # "That's not what I meant": what they meant
+    error_id: str | None = None
+
+
+class ErrorRecord(SQLModel, table=True):
+    """An unexpected error, kept so Diagnostics can list the latest after a restart.
+
+    The full trace is in the log file under the same error id.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    at: datetime = Field(default_factory=utcnow, index=True)
+    error_id: str = Field(index=True)
+    source: str = "server"  # server | app (the page in the browser)
+    where: str = ""  # "GET /api/tasks", or the app's page
+    kind: str = ""  # the exception's class
+    message: str = ""  # short, with keys and the home folder removed

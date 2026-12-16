@@ -31,7 +31,24 @@ cp ../.env.example .env        # optional: add a free Gemini or Groq key
 .venv/bin/contextos serve --reload
 ```
 
-To read scanned PDFs, also install Tesseract (`sudo apt install tesseract-ocr`).
+On Windows (PowerShell) the same, with the venv's `Scripts` folder:
+
+```powershell
+cd backend
+python -m venv .venv; .venv\Scripts\pip install -e ".[dev,llm,ingest]"
+copy ..\.env.example .env
+.venv\Scripts\contextos serve --reload
+```
+
+`backend/.env` is found wherever the server is started from. To read scanned
+PDFs, also install Tesseract: `winget install UB-Mannheim.TesseractOCR` on
+Windows (found in Program Files by itself), `sudo apt install tesseract-ocr` on
+Linux, `brew install tesseract` on a Mac.
+
+If something goes wrong, the app shows an error id ("Something went wrong (error
+7f3a2c)"), and the full story is in `~/.contextos/logs/contextos.log` under that
+id. Settings → Diagnostics shows the app's health and a report to copy (it holds
+no file contents and no keys).
 
 Want to try it without touching your real Downloads? Generate a folder of
 messy demo files and point ContextOS at it:
@@ -58,9 +75,13 @@ The file organiser, assignments with reminders, and Kubo's chat and voice work e
 to end, in a Claude-style layout drawn in the colours of Kubo, the TV-headed
 robot that replaced Khushi ([Kubo design](docs/KUBO.md)).
 
-Next comes the foundation, one PRD per phase in [docs/prd](docs/prd/README.md):
-an app that does not crash or lag, a voice that sounds like a person, Kubo one
-key away in any app, natural conversation, an agent that does multi-step work
+The foundation comes next, one PRD per phase in [docs/prd](docs/prd/README.md).
+F0, the bedrock, is built: no white screens or bare errors, a log on the
+laptop, every request and chat turn timed, a private event log that Kubo will
+learn from, Stop for a slow answer, daily database backups, a Files page that
+stays fast with ten thousand files, Diagnostics, and tests that drive the app
+in Chrome on every push. Then: a voice that sounds like a person, Kubo one key
+away in any app, natural conversation, an agent that does multi-step work
 carefully, a learning loop, more hands, and an installer. The feature roadmap is
 in the [plan](docs/PLAN.md), the hands-free design in the
 [assistant plan](docs/ASSISTANT.md), and how it is built in the

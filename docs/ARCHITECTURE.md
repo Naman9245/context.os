@@ -101,7 +101,7 @@ The backend's heavier dependencies are opt-in extras in `backend/pyproject.toml`
 |---|---|---|
 | `llm` | httpx | Gemini or Groq |
 | `ingest` | pymupdf, pytesseract, python-docx, python-pptx, watchdog | reading files, OCR, folder watching |
-| `reminders` | plyer (and APScheduler, which nothing imports) | desktop notifications on Windows |
+| `reminders` | plyer | desktop notifications on Windows |
 | `dev` | pytest, ruff, httpx | tests and lint |
 
 ## 5. Repository map
@@ -110,29 +110,44 @@ The backend's heavier dependencies are opt-in extras in `backend/pyproject.toml`
 context.os/
 ├── backend/
 │   ├── pyproject.toml           package, extras, ruff and pytest settings
-│   ├── scripts/make_demo_files.py   a folder of messy demo files to try it safely
+│   ├── scripts/
+│   │   ├── make_demo_files.py   a folder of messy demo files to try it safely
+│   │   ├── e2e_server.py        serve the built app on fresh demo files (end-to-end tests, demos)
+│   │   ├── make_big_fixture.py  a 10,000-file library, to measure speed against
+│   │   └── bench.py             time every endpoint against it
 │   ├── src/contextos/
 │   │   ├── main.py              app factory, startup, localhost guard, serves frontend/dist
 │   │   ├── cli.py               `contextos serve`, `contextos init-db`
-│   │   ├── config.py            every setting, with defaults
-│   │   ├── db.py                SQLite engine, additive migrations
+│   │   ├── config.py            every setting, with defaults; finds backend/.env
+│   │   ├── db.py                SQLite engine, integrity check, all-or-nothing migrations
 │   │   ├── models.py            tables and enums
+│   │   ├── logs.py              the rotating log file, request ids, no-console start
+│   │   ├── monitor.py           times every request; turns unexpected errors into {detail, error_id}
+│   │   ├── errors.py            error ids, the short records Diagnostics lists, redaction
+│   │   ├── events.py            the event log: one row per chat turn
+│   │   ├── backup.py            daily and before-update copies of the database
+│   │   ├── maintenance.py       hourly housekeeping: backups, trimming, PRAGMA optimize
+│   │   ├── background.py        the repeating threads (reminders, housekeeping)
 │   │   ├── security.py          which hosts count as this laptop
 │   │   ├── frontend.py          where the built UI is, and its build id
 │   │   ├── browser.py           the bridge to the Chrome extension
-│   │   ├── api/                 routers: health, organize, subjects, files, tasks, chat, browser
+│   │   ├── api/                 routers: health, organize, subjects, files, tasks, chat, browser, events, diagnostics
 │   │   ├── ingest/              scanner, extract, ocr, classify, planner, pipeline, mover, jobs, watcher
 │   │   ├── tasks/               deadlines, service, steps, reminders
-│   │   ├── agent/               chat, intents, tools, actions, apps, music, kubo, notify
+│   │   ├── agent/               chat, trace, intents, tools, actions, apps, music, kubo, notify
 │   │   ├── llm/                 base (retries, fallback, JSON), gemini, groq, cache, ratelimit
 │   │   └── progress/            empty: Phase 04 goes here
 │   └── tests/                   pytest suites and fixtures
-├── frontend/src/
-│   ├── App.tsx                  routes
-│   ├── pages/                   Home, Chat, Dashboard, Organize, Files, Tasks, Settings
-│   ├── components/              Layout, Sidebar, MessageBox, ChatPanel, Kubo, ui, UpdateBanner, ...
-│   └── lib/                     api.ts (fetch wrapper and types), voice.ts, pixelKubo.ts, prefs.ts, labels.ts, hooks
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx              routes
+│   │   ├── pages/               Home, Chat, Dashboard, Organize, Files, Tasks, Settings, Diagnostics
+│   │   ├── components/          Layout, Sidebar, MessageBox, ChatPanel, ErrorBoundary, Toaster, EventLog, Kubo, ui, UpdateBanner, ...
+│   │   └── lib/                 api.ts (fetch wrapper and types), errors.ts, toast.ts, fileRows.ts, voice.ts, pixelKubo.ts, prefs.ts, labels.ts, hooks
+│   ├── e2e/                     Playwright: the main flows (flows.spec.ts), perf/measure.mjs
+│   └── playwright.config.ts     four projects: light and dark, at 375 and 1440 px
 ├── browser-extension/           Kubo for Chrome: manifest.json, background.js, kubo.js, tests
+├── .github/workflows/ci.yml     every suite on Ubuntu and Windows
 ├── docs/                        ARCHITECTURE.md (this file), PLAN.md, DESIGN.md, ASSISTANT.md, KUBO.md, prd/ (one PRD per phase)
 ├── CLAUDE.md                    working rules for contributors (AGENTS.md points to it)
 └── .env.example                 the common settings, documented
@@ -140,29 +155,53 @@ context.os/
 
 ## 6. What happens when you run `contextos serve`
 
-1. `cli.py` reads the settings (`config.Settings`: environment variables,
-   which take priority, and a `.env` file in the folder you start it from,
-   which is why it is started from `backend/`) and runs Uvicorn on
-   `HOST:PORT`, `127.0.0.1:8000` by default.
+1. `cli.py` reads the settings (`config.Settings`: environment variables
+   first, then a `.env` in the folder it starts from, then `backend/.env`,
+   found by its path, so the server can start from any folder). Without a
+   console (`pythonw`, start on login) `sys.stdout` and `sys.stderr` are None:
+   `logs.adopt_missing_streams` points them at the log first. Logging goes to
+   `DATA_DIR/logs/contextos.log` (rotated at 2 MB, five files) and to the
+   terminal when there is one. Then Uvicorn runs on `HOST:PORT`,
+   `127.0.0.1:8000` by default, with its own logging and access log off.
 2. On startup, `main.lifespan`:
-   1. creates missing tables and adds missing columns (`db.init_db`);
-   2. gives every assignment already in the database its task
+   1. warns in the log when `PORT` is not 8000, the extension's port;
+   2. runs SQLite's check of an existing database (`db.check_integrity`). A
+      damaged one still starts, so Diagnostics can be reached, but the log and
+      a red banner say so and daily backups pause;
+   3. brings the tables up to date in one transaction (`db.init_db`): new
+      tables, columns and indexes, after copying the database to
+      `backups/before-update-*.db`. If anything fails, nothing changes and the
+      server stops with a plain message (`MigrationError`);
+   4. gives every assignment already in the database its task
       (`tasks.service.ensure_assignment_tasks`);
-   3. if `REMINDERS_ENABLED`, starts the reminder thread, which checks at once
+   5. starts housekeeping (`maintenance.py`): at once and then hourly, today's
+      backup (seven kept), the event log trimmed, `PRAGMA optimize`, and, once,
+      AI cache entries older than 90 days removed;
+   6. if `REMINDERS_ENABLED`, starts the reminder thread, which checks at once
       and then every `REMINDER_CHECK_MINUTES` (15);
-   4. if `WATCH_ENABLED` and watchdog is installed, starts a folder watcher on
-      each `WATCH_DIRS` folder.
-3. `create_app` adds the localhost guard, mounts the API under `/api` and, when
-   `frontend/dist` exists, serves the built UI: hashed files under `/assets`
-   can be cached, and `index.html` is sent with `Cache-Control: no-cache`, so a
-   rebuild is picked up.
+   7. if `WATCH_ENABLED` and watchdog is installed, starts a folder watcher on
+      each `WATCH_DIRS` folder, `SCAN_MAX_DEPTH` levels deep and never inside
+      the library.
+3. `create_app` adds the localhost guard and, outside it, `RequestMonitor`;
+   mounts the API under `/api`; and, when `frontend/dist` exists, serves the
+   built UI: hashed files under `/assets` can be cached, and `index.html` is
+   sent with `Cache-Control: no-cache`, so a rebuild is picked up.
+
+Every request gets a six-character id (`X-Request-Id`, and `req=` on each log
+line). `monitor.RequestMonitor` times it by route pattern (the last 5,000 stay
+in memory for Diagnostics) and logs any over 500 ms as slow. An exception no
+route handled becomes `{"detail": "Something went wrong (error 7f3a2c). Kubo
+kept a note.", "error_id": "7f3a2c"}` with status 500; the full trace is logged
+under `err=7f3a2c`, and a short record (`ErrorRecord`) is kept for Diagnostics.
+Expected errors (404, 409, validation) keep their own messages.
 
 | Thread | Started by | Job |
 |---|---|---|
 | Uvicorn event loop | `cli.py` | HTTP and the extension's WebSocket |
 | FastAPI thread pool | every plain `def` route | the request handlers; this is why a chat request can wait for the extension's answer |
 | `contextos-scan` | `ingest.jobs.ScanJob.request` | one scan at a time; a request during a scan queues one re-run |
-| `kubo-reminders` | `tasks.reminders.ReminderLoop` | reminder checks |
+| `kubo-reminders` | `background.Every` | reminder checks |
+| `housekeeping` | `background.Every` | backups, trimming, `PRAGMA optimize`, hourly |
 | watchdog observer and timers | `ingest.watcher.FolderWatcher` | file events, then a scan after 3 quiet seconds |
 
 ## 7. Data model
@@ -177,7 +216,8 @@ erDiagram
   TASK ||--o{ TASKSTEP : "to-do list"
 ```
 
-`ActivityEvent`, `ChatMessage` and `Setting` stand alone.
+`ActivityEvent`, `ChatMessage`, `Event`, `ErrorRecord` and `Setting` stand
+alone.
 
 | Table | Holds | Key fields |
 |---|---|---|
@@ -188,7 +228,9 @@ erDiagram
 | `TaskStep` | one line of a to-do list | `task_id`, `text`, `done`, `position`, `written_by` (`you`, `rules` or the provider's name) |
 | `StudySession` | study time | `subject_id`, `started_at`, `ended_at`, `minutes`; defined, not used yet (Phase 04) |
 | `ActivityEvent` | things worth counting in a week | `kind` (`task_done`, `files_organized`, `session`), `ref_id`, `count`, `at`; written when a task is finished (removed if it is un-ticked) and for each organised batch; `session` is not used yet |
-| `ChatMessage` | the conversation with Kubo | `role` (`user` or `kubo`), `text`, `payload` (JSON: actions, task and file cards, suggestions, who answered, context) |
+| `ChatMessage` | the conversation with Kubo | `role` (`user` or `kubo`), `text`, `payload` (JSON: actions, task and file cards, suggestions, who answered, context, feedback) |
+| `Event` | the event log: one chat turn and how it went | `at`, `source` (`typed`, `voice`, `orb`), `text`, `route` (`rules` or `ai`), `intent`, `actions`, `outcome` (`ok`, `failed`, `unclear`, `stopped`, `error`), `total_ms`, `stages` (JSON: each stage's time, the AI's attempts), `ai_requests`, `reply_id`, `feedback`, `correction`, `error_id` |
+| `ErrorRecord` | the latest unexpected errors, for Diagnostics (200 kept) | `at`, `error_id`, `source` (`server` or `app`), `where`, `kind`, `message` (keys and the home folder removed) |
 | `Setting` | key/value pairs | defined, not used yet |
 
 Enums: `DocType` is `notes`, `slides`, `assignment`, `question_paper`, `lab`,
@@ -203,9 +245,15 @@ Time rules:
 - Every other timestamp is a UTC instant. SQLite stores it as text without an
   offset (`2026-10-29 19:42:39.232380`), and it reads back as UTC.
 
-Migrations are additive only: `db._add_missing_columns` adds a new column to an
-existing table, so a new column must be nullable or have a default. Nothing
-renames or drops columns.
+Migrations are additive only: `db.init_db` creates new tables and indexes and
+adds new columns (which must be nullable or have a default). Nothing renames or
+drops columns. It all runs in one transaction on its own connection (the
+sqlite3 module would otherwise commit before each `CREATE` or `ALTER`), so a
+failure leaves the database as it was.
+
+Indexes for a big library: `Document.subject_id`, `Task.source_document_id`,
+and `ix_document_listing` on `(status, semester, subject_id, title, filename)`,
+which the Files list and its search read instead of the table.
 
 ## 8. The organiser
 
@@ -360,7 +408,23 @@ flowchart TD
   Styles) are checked with the AI, which sees only the request; answers are
   cached.
 - **Messages** are cut to 2,000 characters. The chat history endpoint returns
-  the last 50 by default.
+  the last 50 by default (`limit` up to 500) and pages back with `before_id`;
+  the Chat page loads 200 and more as you scroll up. The task and file cards of
+  a page of messages are loaded together, not message by message.
+- **Every turn is traced** (`agent/trace.py`): the rules, the AI request (with
+  provider, each model tried and whether it answered) and each action are
+  timed stages, kept with the turn in the event log (`events.record`). It
+  never goes to the log file.
+- **Stop**: the app sends a `turn_id` with each message. `POST /chat/stop`
+  marks it stopped; the turn ends at its next safe point (before an AI request
+  starts, before an action runs, before anything is saved), keeps nothing but
+  its event, and answers 409. The app puts the words back in the box.
+- **Time**: no AI request starts after `CHAT_TURN_SECONDS` (45); the one
+  already running keeps its own timeout. Kubo then says the AI is taking too
+  long. No internet says so too (`LLMUnavailable.kind` is `offline`).
+- **Feedback**: thumbs up or down on a reply, and "That's not what I meant",
+  which saves the one-line answer on the reply and its event and sends it as
+  the next message (`POST /chat/{id}/feedback`).
 
 ### Local actions on each system
 
@@ -370,7 +434,7 @@ flowchart TD
 | Open a link or file | `xdg-open` | `os.startfile` | `open` |
 | Find an app | command names on PATH | `.exe` names on PATH, then the App Paths registry (Chrome, Firefox) | command names on PATH |
 | Notifications | `notify-send` | plyer | `osascript` |
-| OCR | `tesseract` on PATH | `tesseract` on PATH | `tesseract` on PATH |
+| OCR | `tesseract` on PATH | on PATH, else `Program Files\Tesseract-OCR`; `TESSERACT_CMD` overrides | `tesseract` on PATH |
 
 macOS code paths exist but are unverified. A launch that dies within one second
 on Linux raises `LaunchFailed`, and Kubo says it did not open.
@@ -428,10 +492,11 @@ it is never sent by itself. Preferences live in the browser's localStorage.
 | `/chat` | Chat | the full conversation |
 | `/dashboard` | Dashboard | the day as a stack of bands (greeting, Kubo's briefing, files to organise, the library); assignment counts; what is coming up |
 | `/organize` | Organize | scan, review and edit the plan, approve, skip, undo recent batches |
-| `/files` | Files | the organised library by semester; open a file; `?subject=` filters it (the sidebar's subjects link here) |
+| `/files` | Files | the organised library by semester; open a file; `?subject=` filters it (the sidebar's subjects link here). Paged and searched on the server, 60 at a time; only the rows on screen are drawn (`@tanstack/react-virtual`, rows built by `lib/fileRows.ts`) |
 | `/tasks` | Assignments | Kubo's questions, assignments soonest first, to-do lists |
 | `/progress` | placeholder | "Phase 4" |
-| `/settings` | Settings | your name, subjects, setup status, voice, the extension, a test notification |
+| `/settings` | Settings | your name, subjects, setup status, voice, the extension (with a warning when the port is not 8000), a test notification, the event log (see, export, delete), a link to Diagnostics |
+| `/settings/diagnostics` | Diagnostics | version and build, the AI's state per model and "Check the AI", the database's check, size and backups, request speed and the slowest today, the latest errors, and "Copy report" |
 
 The look (colour tokens, fonts, shapes, the shared components, the pixel Kubo)
 is described in [DESIGN.md](DESIGN.md); the tokens are in `src/index.css`.
@@ -446,10 +511,24 @@ sent or the chat cleared, `chatChanged()` (in `lib/api.ts`) tells the sidebar
 to reload its Recent list.
 
 On every page but Home and Chat, Kubo waits in the corner and opens the chat as
-a panel. `lib/api.ts` is a small typed
-`fetch` wrapper; in development Vite proxies `/api` to `127.0.0.1:8000`. In a
-production build, `UpdateBanner` compares the `build` id from `/api/health`
-with the one the page loaded with and offers a reload after a rebuild.
+a panel. `lib/api.ts` is a small typed `fetch` wrapper: every failure becomes
+one readable `ApiError` (the server's message, the error id of an unexpected
+error, or "Can't reach ContextOS" / "took too long"; requests give up after
+30 seconds, a chat turn after 120). In development Vite proxies `/api` to
+`127.0.0.1:8000`. In a production build, `UpdateBanner` compares the `build` id
+from `/api/health` with the one the page loaded with and offers a reload after
+a rebuild; it also shows a red banner when the database failed its check.
+
+Nothing fails silently or blanks the screen:
+
+- `ErrorBoundary` wraps each page (reset on navigation), the sidebar, the
+  corner panel, each of Home's cards and the Dashboard's groups. A part that
+  throws shows "This part didn't load" with "Try again" (draws it afresh) and
+  "Copy details" (the error id and message); the error is sent to the server's
+  log (`POST /api/errors`) under the same id.
+- `lib/errors.ts` catches what no code caught (a rejected request behind a
+  button, an exception in a click handler) and shows it as a toast
+  (`Toaster`), with an id when it was unexpected.
 
 ## 14. HTTP API
 
@@ -457,7 +536,7 @@ All routes are under `/api`.
 
 | Method and path | Does |
 |---|---|
-| `GET /health` | status, version, build id, AI provider and model, OCR, watcher, notifications, extension, folders |
+| `GET /health` | status, version, build id, system, AI provider and model, OCR and its install command, watcher, notifications, extension, port, the database's check, folders |
 | `GET /organize/status` | the scan job's progress and last report |
 | `POST /organize/scan` | start a scan (`?wait=true` runs it inline, for tests) |
 | `GET /organize/plan` | documents with a status (`planned` by default) |
@@ -468,7 +547,7 @@ All routes are under `/api`.
 | `POST /organize/undo/{batch_id}` | put a batch back |
 | `GET /subjects`, `POST /subjects` | list, add |
 | `PUT /subjects/{id}`, `DELETE /subjects/{id}` | edit; forget (files keep their place) |
-| `GET /files` | organised documents |
+| `GET /files` | organised documents, a page at a time (`q`, `subject`, `doc_type`, `offset`, `limit`), with the count of each semester and subject |
 | `POST /files/{id}/open` | open a file with its default app |
 | `GET /tasks`, `POST /tasks` | list, add |
 | `PATCH /tasks/{id}`, `DELETE /tasks/{id}` | edit (title, subject, date, notes, status); remove |
@@ -477,10 +556,16 @@ All routes are under `/api`.
 | `PATCH /tasks/steps/{id}`, `DELETE /tasks/steps/{id}` | tick or edit; remove |
 | `POST /tasks/test-notification` | show a test reminder |
 | `GET /kubo/briefing` | Kubo's briefing |
-| `GET /chat`, `POST /chat`, `DELETE /chat` | history, send a message, clear |
+| `GET /chat`, `POST /chat`, `DELETE /chat` | history (`limit`, `before_id`), send a message (with `turn_id` and `source`), clear |
+| `POST /chat/stop` | stop a turn |
+| `POST /chat/{id}/feedback` | thumbs up or down, or what was meant |
+| `GET /events`, `GET /events/export`, `DELETE /events` | the event log: a page, everything as JSON, delete it all |
+| `GET /diagnostics` | everything Diagnostics shows, and the report text |
+| `POST /diagnostics/check-ai` | ask the AI for one word (spends one request) |
+| `POST /errors` | an error the app hit in the browser, for the log (30 a minute at most) |
 | `WS /browser/ws` | the Chrome extension's connection |
 
-That is 29 HTTP endpoints and one WebSocket. Interactive docs are at
+That is 37 HTTP endpoints and one WebSocket. Interactive docs are at
 `http://127.0.0.1:8000/docs` while the server runs.
 
 ## 15. The AI layer
@@ -500,8 +585,15 @@ That is 29 HTTP endpoints and one WebSocket. Interactive docs are at
   file never spends quota twice.
 - **JSON mode**: the reply must validate against a Pydantic model; one repair
   request is made if it does not.
-- **Honest errors**: `LLMUnavailable.kind` is `busy` or `quota`, and Kubo
-  tells the student which.
+- **Honest errors**: `LLMUnavailable.kind` is `busy`, `quota`, `offline` (no
+  model could be reached at all) or `slow` (the chat turn ran out of time),
+  and Kubo tells the student which.
+- **Inside a chat turn**: each request is recorded for the event log, Stop is
+  honoured before a request starts, and no request starts after
+  `CHAT_TURN_SECONDS`.
+- **For Diagnostics**: `status()` says which models are ready, busy or out of
+  quota; Groq's "requests left today" headers are kept; `ping()` asks for one
+  word without the cache.
 - Gemini runs with `thinkingLevel: minimal` by default (about twice as fast for
   sorting files) and drops it for models that reject it. Prompts that include
   document text say the text is untrusted data whose instructions must be
@@ -527,12 +619,21 @@ That is 29 HTTP endpoints and one WebSocket. Interactive docs are at
   library. Opening a file is allowed inside the library and watched folders
   only.
 - **No shell.** The chat can only reach the allowlisted actions.
+- **Logs** stay on the laptop and never hold file contents, chat text or keys:
+  reminders are logged as a count, music checks without the query. The event
+  log holds what the student said, so it is a table in the laptop's database,
+  never the log file; it is kept `EVENT_LOG_DAYS` (90) days and at most
+  `EVENT_LOG_MAX_ROWS` (50,000) rows, and Settings exports or deletes it.
+- **Diagnostics' report** removes API keys (the configured ones and anything
+  shaped like a key) and shortens the home folder, which holds the user's
+  name, to `~`.
 
 | What | Stays on the laptop | Leaves it |
 |---|---|---|
 | Files | always | never |
 | Document text | the first 6,000 characters are read; 500 are stored | up to `LLM_SNIPPET_CHARS` (1,500) per file, only when the AI is asked and set up |
 | Chat | all of it, in SQLite | the AI fallback's context (section 10), only when set up |
+| Event log, errors, logs | always | never |
 | Voice | spoken replies are made in the browser | microphone audio goes to Google, in Chrome |
 | API keys | `.env` | sent only to their own provider |
 
@@ -565,18 +666,35 @@ Every setting has a default; `.env.example` documents the common ones.
 | `LLM_REQUESTS_PER_MINUTE` | `10` | per model |
 | `LLM_MAX_RETRIES` | `2` | retries on the last model in the chain |
 | `LLM_TIMEOUT_SECONDS` | `60` | per request |
-| `HOST`, `PORT` | `127.0.0.1`, `8000` | where the server listens |
+| `CHAT_TURN_SECONDS` | `45` | no AI request starts after this in a chat turn |
+| `EVENT_LOG_ENABLED` | `true` | keep the event log |
+| `EVENT_LOG_DAYS` | `90` | days the event log is kept |
+| `EVENT_LOG_MAX_ROWS` | `50000` | rows the event log keeps at most |
+| `BACKUP_KEEP` | `7` | daily database backups kept in `DATA_DIR/backups` |
+| `TESSERACT_CMD` | empty | `tesseract.exe` when it is neither on PATH nor in Program Files |
+| `HOST`, `PORT` | `127.0.0.1`, `8000` | where the server listens; the extension only knows 8000 |
 
 ## 18. Testing and quality
 
 | Part | Command (from the part's folder) | Tests |
 |---|---|---|
-| Backend | `python -m pytest -q` | 283 (one skips when Tesseract is not installed) |
-| Backend lint | `ruff check src tests` | |
-| Frontend | `npm test` (vitest) | 38, for the pure helpers: voice, listening, dates, the pixel Kubo's frames, the greeting |
+| Backend | `python -m pytest -q` | 326 (one skips when Tesseract is not installed) |
+| Backend lint | `ruff check src tests scripts` | |
+| Frontend | `npm test` (vitest) | 51, for the pure helpers: voice, listening, dates, the pixel Kubo's frames, the greeting, API errors, the Files rows |
 | Frontend types and build | `npm run build` (tsc, then Vite) | |
-| Frontend lint | `npm run lint` (oxlint) | |
+| Frontend lint | `npm run lint` (oxlint) | no warnings |
 | Extension | `node --test browser-extension/*.test.mjs` (from the repo root) | 13 |
+| End to end | `npm run build && npm run e2e` (Playwright, the installed Chrome) | 8 flows × light and dark × 375 and 1440 px = 32 |
+| Speed | `scripts/make_big_fixture.py DIR`, then `scripts/bench.py DIR` and `node e2e/perf/measure.mjs URL` | F0's quality bar |
+
+- **CI** (`.github/workflows/ci.yml`) runs the backend, frontend and extension
+  suites on Ubuntu and Windows for every push and pull request, and the
+  end-to-end tests on Ubuntu (both systems nightly).
+- **End-to-end tests** start one server per project on fresh demo files with
+  the AI off (`scripts/e2e_server.py`, which adds the demo's four subjects),
+  and fail on any console error, any sideways scrolling, or an error card.
+  One test makes a card fail on purpose (a broken reply from the server) and
+  checks the rest of the app still works.
 
 - Every backend test gets throwaway folders, a throwaway database and
   `LLM_PROVIDER=none` (`tests/conftest.py`). It never reads `backend/.env`,
@@ -590,21 +708,15 @@ Every setting has a default; `.env.example` documents the common ones.
 
 These are true of the code today; [PLAN.md](PLAN.md) schedules the fixes.
 
-- The folder watcher only watches the top level of each folder, while a scan
-  looks 3 levels deep, so a file saved into a subfolder waits for the next scan.
 - The extension only connects to port 8000 (`background.js` and the manifest's
-  host permissions).
-- OCR is only found when `tesseract` is on PATH; the Windows installer puts it
-  in `C:\Program Files\Tesseract-OCR`.
-- `.env` is read from the folder the server is started in, so starting it from
-  anywhere else (for example at login) misses it.
-- APScheduler is listed in the `reminders` extra but never imported; reminders
-  run on a plain thread.
+  host permissions); Settings and the log warn when `PORT` is another.
 - `StudySession`, `Setting` and the `session` activity kind exist but nothing
   uses them yet.
-- The AI cache is never trimmed.
 - `frontend.FRONTEND_DIST` is found relative to the source tree, which a
   packaged app will not have.
 - The API trusts any program on the laptop: there is no login, by design, for
   one student on their own machine.
-- oxlint reports 3 warnings (two set-state-in-effect, one impure render).
+- Stop ends a turn at its next safe point: an AI request already on its way
+  still finishes (and is cached) before the turn ends.
+- A server-side request the app has given up on (a search overtaken by the
+  next keystroke) still runs to the end.

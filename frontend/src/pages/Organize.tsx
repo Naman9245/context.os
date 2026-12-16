@@ -13,6 +13,13 @@ import {
 } from '../lib/api'
 import { DOC_TYPES, formatDue, timeAgo, typeLabel } from '../lib/labels'
 
+const fetchPlan = () =>
+  Promise.all([
+    api.get<Doc[]>('/organize/plan'),
+    api.get<Batch[]>('/organize/batches'),
+    api.get<Subject[]>('/subjects'),
+  ])
+
 export default function Organize() {
   const [status, setStatus] = useState<ScanStatus | null>(null)
   const [plan, setPlan] = useState<Doc[]>([])
@@ -28,22 +35,18 @@ export default function Organize() {
   const [busy, setBusy] = useState(false)
   const wasRunning = useRef(false)
 
-  const reload = useCallback(async () => {
-    const [p, b, s] = await Promise.all([
-      api.get<Doc[]>('/organize/plan'),
-      api.get<Batch[]>('/organize/batches'),
-      api.get<Subject[]>('/subjects'),
-    ])
+  const show = useCallback(([p, b, s]: [Doc[], Batch[], Subject[]]) => {
     setPlan(p)
     setBatches(b)
     setSubjects(s)
     setSelected((prev) => new Set([...prev].filter((id) => p.some((d) => d.id === id))))
   }, [])
+  const reload = useCallback(() => fetchPlan().then(show), [show])
 
   useEffect(() => {
-    reload()
+    fetchPlan().then(show)
     api.get<Health>('/health').then(setHealth)
-  }, [reload])
+  }, [show])
 
   // Poll fast while a scan runs, slowly otherwise (the folder watcher can start one).
   useEffect(() => {
@@ -176,7 +179,7 @@ export default function Organize() {
           <Notice>
             {unreadable} scanned PDF{unreadable === 1 ? '' : 's'} could not be read, so{' '}
             {unreadable === 1 ? 'it was' : 'they were'} sorted by file name only. Install OCR and
-            scan again: <code className="font-mono">sudo apt install tesseract-ocr</code>
+            scan again: <code className="font-mono break-all">{health.ocr_install}</code>
           </Notice>
         )}
 
@@ -360,7 +363,13 @@ function PlanRow({
   return (
     <li className={selected ? 'bg-accent-soft/40 dark:bg-stone-800/40' : ''}>
       <div className="flex gap-3 px-4 py-3">
-        <input type="checkbox" className="mt-1" checked={selected} onChange={onToggle} />
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={selected}
+          onChange={onToggle}
+          aria-label={`Select ${doc.title ?? doc.filename}`}
+        />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <SubjectDot color={doc.subject_color} />
