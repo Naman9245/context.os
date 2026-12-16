@@ -12,6 +12,7 @@ from contextos.api import (
     organize,
     subjects,
     tasks,
+    voice,
 )
 
 router = APIRouter()
@@ -24,3 +25,4 @@ router.include_router(chat.router)
 router.include_router(browser.router)
 router.include_router(events.router)
 router.include_router(diagnostics.router)
+router.include_router(voice.router)

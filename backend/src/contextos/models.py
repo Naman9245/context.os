@@ -214,3 +214,49 @@ class ErrorRecord(SQLModel, table=True):
     where: str = ""  # "GET /api/tasks", or the app's page
     kind: str = ""  # the exception's class
     message: str = ""  # short, with keys and the home folder removed
+
+
+class VoiceClip(SQLModel, table=True):
+    """A command the student recorded in the voice lab (F1.2).
+
+    The audio is a 16 kHz WAV in DATA_DIR/voice/clips. Nothing here leaves the
+    laptop, and "Delete all recordings" removes the clips with what was heard.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    created_at: datetime = Field(default_factory=utcnow)
+    said: str = ""  # the words, as the student would type them
+    meant: str = ""  # what they wanted, in plain words: "open my DBMS notes"
+    language: str = "hinglish"  # hinglish | english | hindi
+    noisy: bool = False  # recorded with a fan, a corridor, people talking...
+    duration_ms: float = 0.0
+    speech_end_ms: float | None = None  # where the last word ends (found at upload)
+    chrome_text: str | None = None  # what Chrome's recogniser heard while recording
+    chrome_ms: float | None = None  # from the last word to Chrome's final text
+
+
+class VoiceResult(SQLModel, table=True):
+    """One engine's go at one clip (ears) or one line (voice) in the latest bake-off."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    at: datetime = Field(default_factory=utcnow)
+    kind: str = Field(index=True)  # ears | voice
+    engine_id: str = Field(index=True)  # an ears or voice id
+    clip_id: int | None = Field(default=None, index=True)
+    line: int | None = None  # which comparison line a voice said
+    text: str = ""  # what the ears heard
+    ms: float = 0.0  # ears: time to text; voice: time to the first sound
+    total_ms: float | None = None  # voice: time to make the whole line
+    audio_ms: float | None = None  # voice: how long the line plays
+    cpu: float | None = None  # share of the laptop's processor used meanwhile, 0 to 1
+    error: str | None = None
+
+
+class VoiceRating(SQLModel, table=True):
+    """How natural a voice sounds to the student, 1 to 5, in English or Hinglish."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    voice_id: str = Field(index=True)
+    kind: str = "english"  # english | hinglish
+    rating: int = 3
+    at: datetime = Field(default_factory=utcnow)

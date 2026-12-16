@@ -11,7 +11,7 @@ import { greetingFor } from '../lib/prefs'
 import { useDictation } from '../lib/useDictation'
 import { useName } from '../lib/useName'
 import { useVoiceSettings } from '../lib/useVoiceSettings'
-import { canListen, canSpeak, stopSpeaking } from '../lib/voice'
+import { canSpeak, stopSpeaking } from '../lib/voice'
 
 const PROVIDER = { gemini: 'Gemini', groq: 'Groq' } as const
 
@@ -83,7 +83,7 @@ export default function Home() {
           autoFocus
           placeholder='Ask Kubo anything, or say "open my DBMS notes"'
           dictation={
-            canListen()
+            dictation.available
               ? {
                   ...dictation,
                   toggle: () => {

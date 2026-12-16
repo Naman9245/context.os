@@ -80,7 +80,10 @@ F0, the bedrock, is built: no white screens or bare errors, a log on the
 laptop, every request and chat turn timed, a private event log that Kubo will
 learn from, Stop for a slow answer, daily database backups, a Files page that
 stays fast with ten thousand files, Diagnostics, and tests that drive the app
-in Chrome on every push. Then: a voice that sounds like a person, Kubo one key
+in Chrome on every push. F1, voice and ears, is built too: a voice lab in
+Settings that measures voices and ears on your laptop with your own commands,
+voices and ears that run on the laptop (after a download you agree to) or
+online, and replies read the way a person says them. Then: Kubo one key
 away in any app, natural conversation, an agent that does multi-step work
 carefully, a learning loop, more hands, and an installer. The feature roadmap is
 in the [plan](docs/PLAN.md), the hands-free design in the

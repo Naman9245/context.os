@@ -35,7 +35,8 @@ its design, its tests and what "done" means. How the current code works is in
 | 05b Voice | spoken replies, Chrome mic | done |
 | Kubo v2 look | Khushi renamed Kubo; the Robot UI with a sidebar, a chat-first Home and the pixel Kubo ([KUBO.md](KUBO.md)) | done; the 3D Kubo is planned |
 | F0 Bedrock | error ids and error cards, the log file, request timing, the event log and feedback, Stop, safe migrations and backups, paged Files, Diagnostics, CI, end-to-end tests ([prd/F0-bedrock.md](prd/F0-bedrock.md)) | built 1 December 2026; CI runs on the first push |
-| F1-F7 Foundation | voice and ears, talk from anywhere, conversation, agent, learning loop, hands, installer | **next**, one PRD per phase in [prd/README.md](prd/README.md) |
+| F1 Voice and ears | the voice lab, laptop and online voices and ears behind one voice service, downloads with consent, the speech normaliser ([prd/F1-voice.md](prd/F1-voice.md)) | built 16 December 2026; the defaults wait for your recordings in the voice lab |
+| F2-F7 Foundation | talk from anywhere, conversation, agent, learning loop, hands, installer | **next**, one PRD per phase in [prd/README.md](prd/README.md) |
 | 06-08 | notes search, exam mode, more inboxes | planned in sections 6-8 (04b and 09 are now part of the foundation) |
 
 Checked on 30 October 2026 on Windows: 282 backend tests (281 pass, one skips

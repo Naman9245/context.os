@@ -63,6 +63,20 @@ def _check_database(settings: Settings) -> dict:
     return {"ok": ok, "detail": detail}
 
 
+def _warm_voice() -> None:
+    """Load the laptop voice or ears the student chose, in the background, so the
+    first reply after starting is not slowed by loading a model (F1.9)."""
+    from sqlmodel import Session
+
+    from contextos.voice import prefs as voice_prefs
+    from contextos.voice.service import get_service
+
+    with Session(get_engine()) as session:
+        chosen = voice_prefs.load(session)
+    if chosen.voice != "browser" or chosen.ears != "chrome":
+        get_service().warm(chosen)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
@@ -105,6 +119,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         except ImportError:
             log.warning("watchdog not installed - folder watching is off "
                         '(pip install -e ".[ingest]")')
+    _warm_voice()
     yield
     if app.state.watcher is not None:
         app.state.watcher.stop()

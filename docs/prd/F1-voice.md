@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | proposed, 30 November 2026 |
+| Status | built 16 December 2026 (branch f0-bedrock): the lab, the engines and the voice service. The bake-off and the defaults wait for your recordings |
 | Size | M (about a week of part-time work, plus your recordings) |
 | Needs | F0 |
 | Takes over | ASSISTANT.md V0 (voice bake-off), and the speech parts of V3 |
@@ -157,17 +157,34 @@ problems, where the chosen engine supports it.
 | Memory for the loaded voice and ears | under 1.5 GB |
 | The app while Kubo speaks | no stutter: no browser task over 100 ms |
 
-## How it will be built
+## How it is built
 
 - The engine options and their trade-offs are in ASSISTANT.md sections 4.2
   (where speech is processed), 4.6 (Hinglish) and 4.7 (speed).
-- A `contextos/voice/` package: `stt.py`, `tts.py`, `vad.py` and `normalise.py`,
-  each engine a small class behind one interface, imported lazily. A new
-  `voice` extra in `pyproject.toml` holds the heavy dependencies, as the rules
-  require.
-- The lab records in Chrome (`MediaRecorder`) and uploads clips to the backend.
-  A bake-off script runs every engine on the test set and writes the results
-  table.
+- `backend/src/contextos/voice/`: `normalise.py` (F1.7), `tts.py` and `stt.py`
+  (each engine a small class behind one interface, imported lazily), `vad.py`
+  (F1.5), `hints.py` (F1.4), `catalog.py` and `downloads.py` (F1.10),
+  `service.py` (F1.9), `prefs.py` and `lab.py` (F1.1, F1.2). The `voice` extra
+  in `pyproject.toml` holds the engines. `fake.py` holds a test voice and test
+  ears for the tests and the end-to-end server.
+- `api/voice.py`: `/api/voice` (what there is and what is chosen),
+  `/voice/prefs`, `/voice/speak` (16-bit PCM at 24 kHz, streamed sentence by
+  sentence), `/voice/say-text` (the normalised words, for the browser's own
+  voice), `/voice/transcribe` (one WAV), the WebSocket `/voice/listen` (the
+  mic as it comes; the server notices where each utterance ends), the models
+  (download needs `{"agree": true}`) and the lab (clips, ratings, the bake-off
+  run, the Markdown report).
+- The app records with an AudioWorklet at 16 kHz and sends WAV, not
+  `MediaRecorder`: MediaRecorder gives compressed WebM, which the server could
+  only read with ffmpeg. Chrome's recogniser runs during each recording, so its
+  text and its time from your last word are measured on the same clips.
+- The bake-off runs in the backend, not a script: the lab's Run button, with
+  progress and Stop. Model loading is not timed (each engine warms up first).
+  CPU is the backend's processor time over wall time, over all cores.
+- "Commands understood" counts a clip when its words are at least 80% right
+  (against what you said, or what you meant, for ears that translate), every
+  name from your vocabulary in it was heard, and the chat's rules find the same
+  command in it as in what you said.
 
 ## Done when
 
@@ -178,17 +195,131 @@ problems, where the chosen engine supports it.
       first-sound target.
 - [ ] At least 90% of your test commands are understood by the default ears.
 - [ ] With the internet off, Kubo still hears and speaks.
-- [ ] The normaliser has unit tests for dates, times, codes, file names and
-      Hinglish.
-- [ ] Every model's licence allows how it is used. For example, the dataset
-      behind Piper's Hindi voice pratham is CC BY-NC-SA 4.0, so it is not
-      shipped.
+- [x] The normaliser has unit tests for dates, times, codes, file names and
+      Hinglish (`tests/test_voice_normalise.py`, 98 tests).
+- [ ] Every model's licence allows how it is used. Each model shows its licence
+      before it downloads (`voice/catalog.py`). Piper's Hindi voice pratham is
+      not offered; priyamvada (CC BY-NC-SA 4.0) is offered for personal use and
+      must not be shipped. Still to do: the installer (F7) follows the GPL for
+      Piper and espeak-ng, or leaves them out.
+
+## Findings, 16 December 2026
+
+Checked when the phase started, as F1.3 and F1.6 ask:
+
+| Engine | Version, licence | Notes |
+|---|---|---|
+| faster-whisper | 1.2.1, MIT | Whisper weights MIT. Ships Silero VAD v6 as ONNX, which `vad.py` uses, so the VAD needs no extra download. |
+| Piper (piper-tts) | 1.9.2, GPL-3.0-or-later | Imported as `piper_tts` (`piper` is the old name). Fine to install and use; an installer that bundles it must follow the GPL. Voices: alba and cori CC BY 4.0, rohan the IndicTTS licence, priyamvada and pratham CC BY-NC-SA 4.0 (personal use only). |
+| Kokoro (kokoro-onnx) | 0.6.1, MIT; weights Apache-2.0 | Needs phonemizer and espeak-ng (GPL-3.0) and Python below 3.14. Hindi voices hf_alpha, hf_beta, hm_omega, hm_psi. |
+| Groq speech-to-text | whisper-large-v3-turbo | Bills at least 10 s of audio per request. Limits shown in Groq's docs: 10 requests a minute, 100 a day, 1,800 audio seconds an hour, 7,200 a day; these may not be the free plan's, so check the account's limits page. The prompt takes up to 224 tokens. |
+| Gemini speech generation | gemini-3.8-flash-tts (and -lite) | Through the Interactions API. The free tier exists, and Google may use what it is sent to improve its products: Settings says so. |
+| Sarvam | Bulbul v3 (voices), Saaras v4 (ears) | Rs 100 of free credit. Bulbul wants Hindi words in Devanagari, which the normaliser writes. Saaras has a code-mixed mode and takes up to 50 key terms. |
+| Chatterbox | MIT, retired August 2026 | Not built yet: it needs its own Python 3.11 process with PyTorch (see F1.6). Added to the lab if the others sound weak in Hinglish. |
+
+### First run on this laptop, 16 December 2026
+
+The `voice` extra installed, and Whisper base and Kokoro small downloaded
+through the lab. They ran on this laptop: 8 logical cores, no GPU, ONNX Runtime
+1.31.1, CTranslate2 4.9.3. The speech came from Kokoro, not from a student. So
+these are the engines' speeds, not the bake-off: that still needs your
+recordings and your ears.
+
+| What | Measured | Target |
+|---|---|---|
+| Kokoro small: work per second of speech | 5.4 to 8.2 s, with 4 cores busy | well under 1 s |
+| Kokoro small: reply text to first sound | 8.8 to 24 s (it makes one sentence at a time) | under 500 ms |
+| Whisper base: one 2 to 4 s command | 0.97 to 1.18 s, median 1.08 s | under 1 s from the last word, with the VAD's wait |
+| Silero: end of speech noticed | 416 ms after the last word (400 ms of silence asked for) | |
+| Through the app: `/voice/speak` with Kokoro small, one short command | 14 to 27 s to first sound, median 19 s | under 500 ms |
+| Through the app: `/voice/transcribe` with Whisper base and the full vocabulary prompt | 1.2 to 2.6 s, median 1.4 s; 5 of 6 commands word-perfect ("as done" heard as "is done") | |
+| Through the app: `/voice/listen`, sent like a mic, 100 ms at a time | the text 1.1 to 1.8 s after the last word, median 1.4 s; the same words | under 1 s |
+| Memory with both loaded | 555 MB | under 1.5 GB |
+| Loading | Kokoro 2.3 s, Whisper 1.0 s | |
+
+- **Kokoro small is far too slow here.** ONNX Runtime's profile puts 94% of
+  its time in `ConvInteger`, the int8 layers that make the file small, and
+  ONNX Runtime runs those slowly on this CPU. The full-size model has no such
+  layers, so it is the one to measure next (354 MB). The catalogue no longer
+  calls the small model the faster one, and Kubo already uses the full one when
+  both are downloaded.
+- **Whisper base is just over the 1 s target.** Nearly all of its time is the
+  encoder, which always reads 30 s of audio, so a 2 s command costs about as
+  much as an 8 s one. Four threads beat eight (1.06 s against 1.17 s). With the
+  VAD's 400 ms wait, the last word to text is about 1.4 s through the app. The
+  full vocabulary prompt (444 characters with the demo's subjects) costs about
+  0.1 s: 1.25 s against 1.16 s with no prompt, median, on the same six clips.
+  Whisper tiny, or a shorter wait tuned on your recordings, are the ways under
+  1 s.
+- **"due" was heard as "do"** ("What's do this week?", "Do in five days")
+  until "due" went into Whisper's prompt. Kubo's command words now come first
+  in the prompt, before your subjects, so a long subject list can't push them
+  out (`hints.vocabulary`, tested).
+
+### Second run, 17 December 2026: Kokoro full and Piper Alba
+
+The same laptop: an Intel Core i5-10210U (4 cores, 8 threads) with 15.8 GB of
+RAM, on mains power. Kokoro full and Piper Alba came through the lab, and
+Kokoro small was timed again on the lab's five lines, so the three voices were
+compared on the same day. Kokoro said the two Hinglish lines with its Hindi
+voice Alpha; Piper Alba read them as written.
+
+| What | Piper Alba | Kokoro full | Kokoro small |
+|---|---|---|---|
+| Work per second of speech | 0.06 to 0.07 s | 0.59 to 0.77 s | 5.7 to 6.6 s |
+| Reply text to first sound, the lab's five lines | 68 to 293 ms, median 153 ms | 0.8 to 2.7 s, median 1.9 s | 8.3 to 25 s, median 16 s |
+| Through the app: `/voice/speak`, one short command, model loaded | 140 to 260 ms | 0.9 to 1.9 s | 14 to 27 s (16 December) |
+| Loading the model | 2.6 s | 2.0 s | 2.3 s |
+| RAM it adds | 129 MB | about 420 MB | |
+
+Whisper base heard the six commands through the app, said once by each voice:
+
+| What | Measured | Target |
+|---|---|---|
+| `/voice/transcribe` | 0.88 to 0.97 s; 5 of 6 word-perfect in each voice ("Remind me" heard as "Reminds we" in Piper's, "as done" as "is done" in Kokoro's) | |
+| `/voice/listen`, sent like a mic | the text 0.98 to 1.2 s after the last word, median 1.1 s | under 1 s |
+
+- **Piper Alba is the only laptop voice here that meets the 500 ms target**,
+  on every line: it makes speech about fifteen times faster than it plays. It
+  reads Hinglish as written, in a Scottish English voice; how that sounds is
+  for your ears in the lab. Piper Rohan, the Hindi voice, is not downloaded
+  yet.
+- **Kokoro full is nine times faster than Kokoro small.** It has no
+  `ConvInteger`: ONNX Runtime's profile of one sentence is 3.1 s in all, 54% of
+  it plain `Conv` (Kokoro small's was 36 s, 94% `ConvInteger`). It makes speech
+  faster than it plays, so once it starts there are no gaps between sentences.
+  But the first sentence is made whole before anything plays: 0.8 s even for
+  "Good morning!", 2.7 s for a long one. Four threads are still the best
+  (2.65 s against 2.99 s with eight).
+- **The laptop itself ran faster today.** Whisper alone, on yesterday's six
+  clips, took 0.92 s against 1.25 s (median, full prompt), so the ears were
+  faster too: 1.1 s from the last word to text through the app, against
+  1.4 s. It was on mains power today; yesterday's power source wasn't
+  recorded. Expect 1.1 to 1.4 s until your recordings say otherwise.
+- **Memory**: Whisper base, Piper Alba and Kokoro full all loaded take 760 MB
+  of RAM (809 MB for the whole app server), under the 1.5 GB target. Windows
+  commits about 2 GB to it, 1.4 GB of that when Whisper base loads, but most
+  of it is never in RAM.
+- **A voice's first reply waits for its model**: 3.1 to 3.5 s through the app.
+  The app loads the chosen voice and ears when it starts and when they are
+  chosen (`VoiceService.warm`), so only a voice tried without choosing it
+  waits.
+- **Your verdict, the same day, by ear:** Piper Alba's English sounds the
+  most realistic. Alba reading Hinglish as written sounds poor, and Kokoro's
+  Hindi voice says it very well. So choosing "On this laptop" now picks Piper
+  Alba for English and a laptop Hindi voice for Hinglish, Kokoro Alpha first
+  (`modeChoice` in `lib/kuboVoice.ts`; before, it picked the first ready voice,
+  Kokoro Heart). Nothing in that mode goes online. The app loads the Hinglish
+  voice ahead of time too, but a reply that starts in Hinglish still waits for
+  Kokoro to make it: 1 to 2 s here. Piper's own Hindi voices (Rohan, Priyamvada)
+  were not tried.
 
 ## Risks
 
 | Risk | What we do |
 |---|---|
 | Hindi and Hinglish voices on the laptop sound weak | an online voice for Hinglish, with the laptop's voice as the offline fallback |
+| Kokoro starts 0.8 to 2.7 s after the text on this 4-core laptop | Piper Alba says the English (under 300 ms); only Hinglish sentences wait for Kokoro |
 | Whisper small is too slow on this CPU | Whisper base with your vocabulary and fuzzy matching; an online engine as an option |
 | Noisy rooms | VAD tuned on your noisy recordings; push-to-talk in F2 limits the problem |
 | Online services change models or prices | names and keys in Settings; the laptop's engines always work |

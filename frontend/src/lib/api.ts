@@ -53,17 +53,28 @@ export type RequestOptions = {
   signal?: AbortSignal
 }
 
-async function request<T>(method: string, path: string, body?: unknown, opts: RequestOptions = {}): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  opts: RequestOptions = {},
+  answer: 'json' | 'text' = 'json',
+): Promise<T> {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const signals = [opts.signal, timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined].filter(
     (s): s is AbortSignal => s !== undefined,
   )
+  // A Blob (a recording) is sent as it is; anything else as JSON.
+  const raw = body instanceof Blob
   let res: Response
   try {
     res = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers:
+        body === undefined
+          ? undefined
+          : { 'Content-Type': raw ? body.type || 'application/octet-stream' : 'application/json' },
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
       signal: signals.length === 0 ? undefined : signals.length === 1 ? signals[0] : AbortSignal.any(signals),
     })
   } catch (e) {
@@ -81,11 +92,16 @@ async function request<T>(method: string, path: string, body?: unknown, opts: Re
     const { message, errorId } = messageFrom(parsed, res.statusText || `HTTP ${res.status}`)
     throw new ApiError(res.status, message, errorId)
   }
-  return res.status === 204 ? (undefined as T) : res.json()
+  if (res.status === 204) return undefined as T
+  return answer === 'text' ? ((await res.text()) as T) : res.json()
 }
 
 export const api = {
   get: <T>(path: string, opts?: RequestOptions) => request<T>('GET', path, undefined, opts),
+  /** A plain-text answer (a Markdown report, say). */
+  text: (path: string, opts?: RequestOptions) => request<string>('GET', path, undefined, opts, 'text'),
+  /** Send a file's bytes as the body (a WAV recording): never the user's words in the URL. */
+  upload: <T>(path: string, file: Blob, opts?: RequestOptions) => request<T>('POST', path, file, opts),
   post: <T>(path: string, body?: unknown, opts?: RequestOptions) => request<T>('POST', path, body ?? {}, opts),
   put: <T>(path: string, body: unknown, opts?: RequestOptions) => request<T>('PUT', path, body, opts),
   patch: <T>(path: string, body: unknown, opts?: RequestOptions) => request<T>('PATCH', path, body, opts),

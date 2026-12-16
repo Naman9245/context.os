@@ -17,7 +17,7 @@ import { dueIn, formatDue, typeLabel } from '../lib/labels'
 import type { KuboState } from '../lib/pixelKubo'
 import { useDictation } from '../lib/useDictation'
 import { useVoiceSettings } from '../lib/useVoiceSettings'
-import { canListen, canSpeak, speak, spokenText, stopSpeaking } from '../lib/voice'
+import { canSpeak, speak, spokenText, stopSpeaking } from '../lib/voice'
 
 const STARTERS = [
   "What's due this week?",
@@ -398,7 +398,7 @@ export default function ChatPanel({
             compact={compact}
             autoFocus={!compact}
             placeholder="Reply to Kubo..."
-            dictation={canListen() ? { ...dictation, toggle: toggleMic } : null}
+            dictation={dictation.available ? { ...dictation, toggle: toggleMic } : null}
             voice={
               canSpeak()
                 ? {

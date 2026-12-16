@@ -86,7 +86,7 @@ flowchart LR
 | Background work | watchdog, Python threads | folder watching, scans, reminder checks |
 | Notifications | `notify-send` (Linux), `osascript` (macOS), plyer (Windows) | Kubo's reminders |
 | UI | React 19, React Router 7, Vite 8, TypeScript 6, Tailwind CSS 4; Gabarito, Figtree and JetBrains Mono fonts bundled through fontsource | single-page app styled by the design system in [DESIGN.md](DESIGN.md); Recharts 3 is installed for the Phase 04 charts |
-| Voice | the browser's `speechSynthesis` and `webkitSpeechRecognition` | no downloads, no server work |
+| Voice | the browser's `speechSynthesis` and `webkitSpeechRecognition` by default; with the `voice` extra, faster-whisper (ears), Kokoro and Piper (voices) and Silero VAD on the laptop; Groq, Gemini and Sarvam online | the voice lab picks the defaults; models download only with consent |
 | Chrome extension | Manifest V3 service worker (Chrome 116+) | reuses one tab per site, opens the first result |
 | Quality | pytest, ruff, vitest, oxlint, tsc, `node --test` | one command per part, all must pass |
 
@@ -131,20 +131,21 @@ context.os/
 │   │   ├── security.py          which hosts count as this laptop
 │   │   ├── frontend.py          where the built UI is, and its build id
 │   │   ├── browser.py           the bridge to the Chrome extension
-│   │   ├── api/                 routers: health, organize, subjects, files, tasks, chat, browser, events, diagnostics
+│   │   ├── api/                 routers: health, organize, subjects, files, tasks, chat, browser, events, diagnostics, voice
 │   │   ├── ingest/              scanner, extract, ocr, classify, planner, pipeline, mover, jobs, watcher
 │   │   ├── tasks/               deadlines, service, steps, reminders
 │   │   ├── agent/               chat, trace, intents, tools, actions, apps, music, kubo, notify
 │   │   ├── llm/                 base (retries, fallback, JSON), gemini, groq, cache, ratelimit
+│   │   ├── voice/               normalise, tts, stt, vad, hints, catalog, downloads, service, prefs, lab, audio, fake
 │   │   └── progress/            empty: Phase 04 goes here
 │   └── tests/                   pytest suites and fixtures
 ├── frontend/
 │   ├── src/
 │   │   ├── App.tsx              routes
-│   │   ├── pages/               Home, Chat, Dashboard, Organize, Files, Tasks, Settings, Diagnostics
-│   │   ├── components/          Layout, Sidebar, MessageBox, ChatPanel, ErrorBoundary, Toaster, EventLog, Kubo, ui, UpdateBanner, ...
-│   │   └── lib/                 api.ts (fetch wrapper and types), errors.ts, toast.ts, fileRows.ts, voice.ts, pixelKubo.ts, prefs.ts, labels.ts, hooks
-│   ├── e2e/                     Playwright: the main flows (flows.spec.ts), perf/measure.mjs
+│   │   ├── pages/               Home, Chat, Dashboard, Organize, Files, Tasks, Settings, Diagnostics, VoiceLab
+│   │   ├── components/          Layout, Sidebar, MessageBox, ChatPanel, ErrorBoundary, Toaster, EventLog, Kubo, ui, UpdateBanner, VoiceSettings, voice/ (the lab's parts), ...
+│   │   └── lib/                 api.ts (fetch wrapper and types), errors.ts, toast.ts, fileRows.ts, voice.ts, audio.ts, ears.ts, kuboVoice.ts, voiceApi.ts, pixelKubo.ts, prefs.ts, labels.ts, hooks
+│   ├── e2e/                     Playwright: the main flows (flows.spec.ts), voice (voice.spec.ts), perf/measure.mjs
 │   └── playwright.config.ts     four projects: light and dark, at 375 and 1440 px
 ├── browser-extension/           Kubo for Chrome: manifest.json, background.js, kubo.js, tests
 ├── .github/workflows/ci.yml     every suite on Ubuntu and Windows
@@ -473,16 +474,63 @@ sequenceDiagram
 - The worker reconnects when Chrome starts, when the extension loads, and every
   minute. The latest connection wins.
 
-## 12. Voice
+## 12. Voice and ears
 
-All in the browser (`frontend/src/lib/voice.ts`). Kubo reads its replies and
-their cards aloud with `speechSynthesis`, in chunks of about 180 characters
-because Chrome cuts long utterances. It prefers an en-IN or female voice. The
-mic uses `webkitSpeechRecognition`, which works in Google Chrome only and sends
-audio to Google (Settings says so). Listening languages: English (India, US,
-UK) and Hindi, en-IN by default. The mic stays on until you tap stop and
-restarts itself when Chrome ends a session. Speech only fills the message box:
-it is never sent by itself. Preferences live in the browser's localStorage.
+Kubo's voice and ears are chosen in Settings (`VoiceSettings`): in this
+browser (the default, nothing to download), on this laptop, or online. The
+choice is stored on the server (the `Setting` row `voice`, `voice/prefs.py`),
+so F2's desktop runtime uses the same one; what only concerns one browser (read
+replies aloud, which browser voice, its speed, Chrome's language) stays in
+localStorage.
+
+**Speaking.** `lib/voice.ts` `speak()` asks for the chosen voice. The
+browser's own voice gets its words from `/voice/say-text` and speaks them with
+`speechSynthesis` in chunks of about 180 characters (Chrome cuts long
+utterances); it prefers an en-IN or female voice. Any other voice is made by
+the server: `/voice/speak` (`voice/service.py`) splits the reply into
+sentences, normalises each (`voice/normalise.py`: dates, times, codes, file
+names, numbers, the student's pronunciations), sends a Hinglish sentence to the
+Hindi voice when one is set (in Devanagari, when that voice needs it) and
+streams 16-bit PCM at 24 kHz, sentence by sentence. `lib/audio.ts`
+`playStream` plays each piece as it arrives with Web Audio, and Stop silences it
+at once. If the chosen voice can't speak (not downloaded, no internet), the
+browser's voice says the reply instead.
+
+**Listening.** With Chrome's recogniser (the default) the mic uses
+`webkitSpeechRecognition`: Google Chrome only, and the audio goes to Google
+(Settings says so). With laptop or online ears, `lib/ears.ts` records 16 kHz
+PCM with an AudioWorklet (`lib/audio.ts` `openMic`) and streams it over the
+WebSocket `/voice/listen`; the server notices where each utterance ends
+(`voice/vad.py`: Silero VAD from faster-whisper's ONNX file, or loudness when
+the engines are not installed), turns it into text with the student's
+vocabulary as hints (`voice/hints.py`: subjects, codes, aliases, apps, command
+words) and corrects names heard nearly right. Either way the mic stays on until
+you tap stop, and speech only fills the message box: it is never sent by
+itself.
+
+**Engines** (`voice/tts.py`, `voice/stt.py`) are small classes behind one
+interface, imported lazily from the `voice` extra: Kokoro and Piper voices,
+faster-whisper tiny, base and small ears on the laptop; Gemini and Sarvam
+voices, Groq's Whisper and Sarvam's Saaras ears online. A laptop engine loads
+its model once and keeps it; the chosen ones, the voice for Hinglish included,
+are loaded at start (`main._warm_voice`) and whenever they are chosen
+(`VoiceService.warm`). Choosing "On this laptop" in Settings picks Piper Alba
+and, for Hinglish, a laptop Hindi voice, Kokoro's Alpha first
+(`lib/kuboVoice.modeChoice`).
+
+**Models** (`voice/catalog.py`, `voice/downloads.py`) are pinned to fixed
+revisions with each file's size and hash. One downloads only after the student
+agrees to its name, size, source and licence (the API refuses without
+`{"agree": true}`), into `DATA_DIR/models/<id>`, resuming after a drop and
+checking every file before it is used.
+
+**The voice lab** (`/settings/voice-lab`, `voice/lab.py`) records the
+student's commands as 16 kHz WAVs in `DATA_DIR/voice/clips` (with Chrome's
+recogniser listening at the same time, to measure it on the same clips),
+compares the voices with 1-to-5 ratings, runs a bake-off of the ticked engines
+in the background and shows the table the defaults are picked from, with
+"Copy as Markdown" for ASSISTANT.md. "Delete all recordings" removes the clips
+and everything heard in them.
 
 ## 13. Frontend
 
@@ -495,7 +543,8 @@ it is never sent by itself. Preferences live in the browser's localStorage.
 | `/files` | Files | the organised library by semester; open a file; `?subject=` filters it (the sidebar's subjects link here). Paged and searched on the server, 60 at a time; only the rows on screen are drawn (`@tanstack/react-virtual`, rows built by `lib/fileRows.ts`) |
 | `/tasks` | Assignments | Kubo's questions, assignments soonest first, to-do lists |
 | `/progress` | placeholder | "Phase 4" |
-| `/settings` | Settings | your name, subjects, setup status, voice, the extension (with a warning when the port is not 8000), a test notification, the event log (see, export, delete), a link to Diagnostics |
+| `/settings` | Settings | your name, subjects, setup status, Kubo's voice and ears (where they run, tests, pronunciations), the extension (with a warning when the port is not 8000), a test notification, the event log (see, export, delete), a link to Diagnostics |
+| `/settings/voice-lab` | Voice lab | download voices and ears (with consent), record your commands, compare and rate voices, run the bake-off, the results table and the suggested defaults |
 | `/settings/diagnostics` | Diagnostics | version and build, the AI's state per model and "Check the AI", the database's check, size and backups, request speed and the slowest today, the latest errors, and "Copy report" |
 
 The look (colour tokens, fonts, shapes, the shared components, the pixel Kubo)
@@ -505,8 +554,9 @@ is described in [DESIGN.md](DESIGN.md); the tokens are in `src/index.css`.
 `PixelKubo` perched on it whose state follows the chat: working while a reply
 is on its way, listening with the mic on, happy after a command worked, asleep
 after two idle minutes. The frames are data in `lib/pixelKubo.ts`. Your name
-(for Home's greeting) and the voice settings live in the browser's
-localStorage (`lib/prefs.ts`, `lib/voice.ts`). After a message is
+(for Home's greeting) and the browser's own voice settings live in the browser's
+localStorage (`lib/prefs.ts`, `lib/voice.ts`); the chosen voice and ears are on
+the server (`lib/kuboVoice.ts`). After a message is
 sent or the chat cleared, `chatChanged()` (in `lib/api.ts`) tells the sidebar
 to reload its Recent list.
 
@@ -564,8 +614,17 @@ All routes are under `/api`.
 | `POST /diagnostics/check-ai` | ask the AI for one word (spends one request) |
 | `POST /errors` | an error the app hit in the browser, for the log (30 a minute at most) |
 | `WS /browser/ws` | the Chrome extension's connection |
+| `GET /voice`, `PUT /voice/prefs` | the voices, ears and models with whether each can be used now, and the chosen ones; choose |
+| `POST /voice/say-text` | the normalised words, for the browser's own voice |
+| `POST /voice/speak` | the reply as 16-bit PCM at 24 kHz (`X-Sample-Rate`), streamed sentence by sentence |
+| `POST /voice/transcribe` | one WAV utterance to text (`?ears=` to pick) |
+| `WS /voice/listen` | the mic as it comes; answers with the text of each utterance |
+| `GET /voice/models`, `POST /voice/models/{id}/download`, `POST /voice/models/{id}/cancel`, `DELETE /voice/models/{id}` | the models; download (needs `{"agree": true}`), pause, remove |
+| `GET /voice/lab` | the lab: clips, suggestions, lines, ratings, the results table, the bake-off's progress |
+| `POST /voice/lab/clips`, `PATCH /voice/lab/clips/{id}`, `GET /voice/lab/clips/{id}/audio`, `DELETE /voice/lab/clips/{id}`, `DELETE /voice/lab/clips` | record (a raw WAV body), label, play, delete one, delete all |
+| `POST /voice/lab/ratings`, `POST /voice/lab/run`, `POST /voice/lab/run/stop`, `GET /voice/lab/report` | rate a voice, run and stop the bake-off, the results as Markdown |
 
-That is 37 HTTP endpoints and one WebSocket. Interactive docs are at
+That is 56 HTTP endpoints and two WebSockets. Interactive docs are at
 `http://127.0.0.1:8000/docs` while the server runs.
 
 ## 15. The AI layer
@@ -634,7 +693,7 @@ That is 37 HTTP endpoints and one WebSocket. Interactive docs are at
 | Document text | the first 6,000 characters are read; 500 are stored | up to `LLM_SNIPPET_CHARS` (1,500) per file, only when the AI is asked and set up |
 | Chat | all of it, in SQLite | the AI fallback's context (section 10), only when set up |
 | Event log, errors, logs | always | never |
-| Voice | spoken replies are made in the browser | microphone audio goes to Google, in Chrome |
+| Voice | replies are spoken by the browser, or the laptop's own voice; laptop ears hear you on the laptop; the voice lab's recordings | Chrome's recogniser sends the mic's audio to Google; an online voice or ears (only when chosen) gets what Kubo says or hears; the lab sends recordings only to the online ears ticked for a bake-off |
 | API keys | `.env` | sent only to their own provider |
 
 With `LLM_PROVIDER=none` and the mic off, nothing leaves the laptop.
@@ -678,21 +737,22 @@ Every setting has a default; `.env.example` documents the common ones.
 
 | Part | Command (from the part's folder) | Tests |
 |---|---|---|
-| Backend | `python -m pytest -q` | 326 (one skips when Tesseract is not installed) |
+| Backend | `python -m pytest -q` | 469 (one skips when Tesseract is not installed); the voice suites use the test voice and ears, never a model or the mic, even with the `voice` extra installed |
 | Backend lint | `ruff check src tests scripts` | |
-| Frontend | `npm test` (vitest) | 51, for the pure helpers: voice, listening, dates, the pixel Kubo's frames, the greeting, API errors, the Files rows |
+| Frontend | `npm test` (vitest) | 67, for the pure helpers: voice, listening (Chrome's and Kubo's ears), audio (PCM and WAV), the voice a mode picks, dates, the pixel Kubo's frames, the greeting, API errors, the Files rows |
 | Frontend types and build | `npm run build` (tsc, then Vite) | |
 | Frontend lint | `npm run lint` (oxlint) | no warnings |
 | Extension | `node --test browser-extension/*.test.mjs` (from the repo root) | 13 |
-| End to end | `npm run build && npm run e2e` (Playwright, the installed Chrome) | 8 flows × light and dark × 375 and 1440 px = 32 |
+| End to end | `npm run build && npm run e2e` (Playwright, the installed Chrome, with Chrome's fake mic) | 10 flows × light and dark × 375 and 1440 px = 40 |
 | Speed | `scripts/make_big_fixture.py DIR`, then `scripts/bench.py DIR` and `node e2e/perf/measure.mjs URL` | F0's quality bar |
 
 - **CI** (`.github/workflows/ci.yml`) runs the backend, frontend and extension
   suites on Ubuntu and Windows for every push and pull request, and the
   end-to-end tests on Ubuntu (both systems nightly).
 - **End-to-end tests** start one server per project on fresh demo files with
-  the AI off (`scripts/e2e_server.py`, which adds the demo's four subjects),
-  and fail on any console error, any sideways scrolling, or an error card.
+  the AI off (`scripts/e2e_server.py`, which adds the demo's four subjects and
+  the test voice and ears next to the real ones), and fail on any console error,
+  any sideways scrolling, or an error card.
   One test makes a card fail on purpose (a broken reply from the server) and
   checks the rest of the app still works.
 

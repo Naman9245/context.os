@@ -31,7 +31,19 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 10_000 },
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { channel: process.env.E2E_CHANNEL ?? 'chrome', trace: 'retain-on-failure' },
+  use: {
+    channel: process.env.E2E_CHANNEL ?? 'chrome',
+    trace: 'retain-on-failure',
+    // Chrome's own test microphone (a beeping tone) and sound without a click:
+    // the voice tests never touch a real mic or speaker settings.
+    launchOptions: {
+      args: [
+        '--use-fake-device-for-media-stream',
+        '--use-fake-ui-for-media-stream',
+        '--autoplay-policy=no-user-gesture-required',
+      ],
+    },
+  },
   projects: PROJECTS.map((p) => ({
     name: p.name,
     use: {

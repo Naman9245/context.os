@@ -84,6 +84,12 @@ class Settings(BaseSettings):
     # tesseract.exe, when it is neither on PATH nor in Program Files.
     tesseract_cmd: str = ""
 
+    # Kubo's voice and ears (F1). Online voices are used only once chosen in Settings.
+    # Gemini's speech model (it uses GEMINI_API_KEY); Sarvam's voices and ears need
+    # their own key from sarvam.ai.
+    gemini_tts_model: str = "gemini-3.8-flash-tts"
+    sarvam_api_key: str = ""
+
     host: str = "127.0.0.1"
     port: int = EXTENSION_PORT
 
@@ -127,6 +133,16 @@ class Settings(BaseSettings):
     @property
     def backup_dir(self) -> Path:
         return self.data_dir / "backups"
+
+    @property
+    def models_dir(self) -> Path:
+        """Downloaded voice and ears models (F1.10)."""
+        return self.data_dir / "models"
+
+    @property
+    def voice_dir(self) -> Path:
+        """The voice lab's recordings and results (F1.1): never in the repository."""
+        return self.data_dir / "voice"
 
 
 _settings: Settings | None = None

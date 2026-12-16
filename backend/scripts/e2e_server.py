@@ -35,7 +35,7 @@ def main(argv: list[str]) -> None:
     os.environ.update(
         DATA_DIR=str(data), LIBRARY_ROOT=str(library), WATCH_DIRS=str(downloads),
         WATCH_ENABLED="false", REMINDERS_ENABLED="false", LLM_PROVIDER="none",
-        GEMINI_API_KEY="", GROQ_API_KEY="",
+        GEMINI_API_KEY="", GROQ_API_KEY="", SARVAM_API_KEY="",
     )
     os.chdir(root)  # so no .env in the current folder is read
     print(f"ContextOS demo in {root}", flush=True)
@@ -43,8 +43,16 @@ def main(argv: list[str]) -> None:
     from contextos.config import Settings, set_settings
 
     # backend/.env may hold real folders and keys: these settings never read it.
-    set_settings(Settings(_env_file=None))
+    settings = Settings(_env_file=None)
+    set_settings(settings)
     add_subjects()
+    # A test voice and test ears next to the real ones, so the voice lab and the
+    # voice settings can be tried end to end with no model and no mic. A model
+    # downloaded here (into this temporary data folder) works too.
+    from contextos.voice.fake import fake_service
+    from contextos.voice.service import set_service
+
+    set_service(fake_service(settings, real_engines=True))
     from contextos.cli import main as contextos
 
     contextos(["serve", "--port", str(port)])
