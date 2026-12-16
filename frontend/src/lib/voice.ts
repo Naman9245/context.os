@@ -1,9 +1,14 @@
-// Kubo's voice: speaking (speechSynthesis) and listening (SpeechRecognition).
-// Both are built into the browser, so nothing is downloaded or installed.
-// Listening works in Google Chrome, which sends the audio to Google to transcribe.
+// Kubo's voice: speaking and listening.
+// The browser's own voice (speechSynthesis) and Chrome's recogniser need nothing
+// downloaded; Chrome sends the audio to Google to transcribe. A laptop or online
+// voice chosen in Settings (F1) is made by the server and played by audio.ts;
+// laptop or online ears listen through ears.ts.
 
 import type { ChatMessage } from './api'
+import { playStream, stopPlayback } from './audio'
+import { chosenVoice } from './kuboVoice'
 import { dueIn } from './labels'
+import { voiceApi } from './voiceApi'
 
 // -- settings (per browser) ----------------------------------------------------
 
@@ -156,17 +161,80 @@ export function spokenText(m: Pick<ChatMessage, 'text' | 'tasks' | 'files'>): st
 
 let speakingId = 0
 
-/** Say `text` in Kubo's voice. Calling again interrupts what Kubo was saying. */
-export async function speak(
+type SpeakHandlers = { onStart?: () => void; onEnd?: () => void }
+
+/**
+ * Say `text` in Kubo's voice: the one chosen in Settings, or the browser's own.
+ * Calling again interrupts what Kubo was saying. If the chosen voice can't
+ * speak (not downloaded, no internet), the browser's voice says it instead.
+ */
+export async function speak(text: string, settings: VoiceSettings, handlers: SpeakHandlers = {}): Promise<void> {
+  const id = ++speakingId
+  silence()
+  const chosen = await chosenVoice()
+  if (id !== speakingId) return
+  await sayWith(id, chosen?.voice ?? 'browser', text, settings, handlers, true)
+}
+
+/** Say `text` with one particular voice (the voice lab compares them). Rejects when it can't. */
+export async function speakWith(
+  voiceId: string,
   text: string,
   settings: VoiceSettings,
-  handlers: { onStart?: () => void; onEnd?: () => void } = {},
+  handlers: SpeakHandlers = {},
 ): Promise<void> {
-  if (!canSpeak()) return
   const id = ++speakingId
-  speechSynthesis.cancel()
+  silence()
+  await sayWith(id, voiceId, text, settings, handlers, false)
+}
+
+function silence() {
+  if (canSpeak()) speechSynthesis.cancel()
+  stopPlayback()
+}
+
+async function sayWith(
+  id: number,
+  voiceId: string,
+  text: string,
+  settings: VoiceSettings,
+  handlers: SpeakHandlers,
+  fallBack: boolean,
+): Promise<void> {
+  const said = forSpeech(text)
+  if (!said) return
+  if (voiceId !== 'browser') {
+    try {
+      const playback = await playStream(said, {
+        voice: voiceId,
+        onStart: () => id === speakingId && handlers.onStart?.(),
+      })
+      if (id !== speakingId) return playback.stop()
+      await playback.finished
+      if (id === speakingId) handlers.onEnd?.()
+      return
+    } catch (e) {
+      if (id !== speakingId) return
+      if (!fallBack) {
+        handlers.onEnd?.()
+        throw e
+      }
+      console.warn("Kubo's chosen voice couldn't speak, so the browser's voice is used:", String(e))
+    }
+  }
+  await speakInBrowser(id, said, settings, handlers)
+}
+
+async function speakInBrowser(id: number, text: string, settings: VoiceSettings, handlers: SpeakHandlers) {
+  if (!canSpeak()) return
+  // The same words a laptop voice would get: "BCS403" as "B C S four zero three", dates said in full.
+  const said = await voiceApi.sayText(text).then(
+    (r) => r.text,
+    () => text,
+  )
+  if (id !== speakingId) return
   const voice = pickVoice(await getVoices(), settings.voiceName)
-  const parts = chunk(forSpeech(text))
+  const parts = chunk(said)
   if (!parts.length || id !== speakingId) return
   handlers.onStart?.()
   parts.forEach((part, i) => {
@@ -187,7 +255,7 @@ export async function speak(
 
 export function stopSpeaking(): void {
   speakingId++
-  if (canSpeak()) speechSynthesis.cancel()
+  silence()
 }
 
 // -- listening --------------------------------------------------------------------
@@ -211,6 +279,40 @@ function recognitionClass(): (new () => Recognition) | null {
 }
 
 export const canListen = () => typeof window !== 'undefined' && recognitionClass() !== null
+
+/**
+ * One utterance through Chrome's recogniser, for the voice lab: `onResult` gets
+ * the text so far and whether Chrome has settled it. Null when it can't start.
+ */
+export function recogniseOnce(
+  lang: string,
+  onResult: (text: string, final: boolean) => void,
+): { stop: () => void; abort: () => void } | null {
+  const Rec = recognitionClass()
+  if (!Rec) return null
+  const r = new Rec()
+  r.lang = lang
+  r.interimResults = true
+  r.continuous = false
+  r.maxAlternatives = 1
+  r.onresult = (e) => {
+    let text = ''
+    let final = true
+    for (let i = 0; i < e.results.length; i++) {
+      text = joinSpeech(text, e.results[i][0].transcript)
+      if (!e.results[i].isFinal) final = false
+    }
+    onResult(text, final)
+  }
+  r.onerror = () => {}
+  r.onend = null
+  try {
+    r.start()
+  } catch {
+    return null
+  }
+  return { stop: () => r.stop(), abort: () => r.abort() }
+}
 
 // Errors that mean listening cannot continue. Anything else (Chrome's silence
 // timeout, "no-speech" during a long pause) just restarts the recogniser.

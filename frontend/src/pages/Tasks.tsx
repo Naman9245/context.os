@@ -33,9 +33,16 @@ export default function Tasks() {
   }, [])
 
   useEffect(() => {
-    load()
+    // The first load sets state from the replies' callbacks, not in the effect itself.
+    api.get<Task[]>('/tasks').then(
+      (t) => {
+        setTasks(t)
+        setBriefingKey((k) => k + 1)
+      },
+      (e) => setError(String(e)),
+    )
     api.get<Subject[]>('/subjects').then(setSubjects)
-  }, [load])
+  }, [])
 
   // Replace one task in place after an edit, then refresh Kubo's summary.
   const update = (t: Task) => {

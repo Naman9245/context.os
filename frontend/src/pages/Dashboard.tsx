@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import ErrorBoundary from '../components/ErrorBoundary'
 import { PixelKubo } from '../components/Kubo'
 import { ArrowCircle, Card, Notice } from '../components/ui'
 import {
   api,
   type Briefing,
-  type Doc,
+  type FilePage,
   type Health,
   type ScanStatus,
   type Subject,
@@ -108,7 +109,8 @@ function DateChip({ iso, late }: { iso: string; late: boolean }) {
 export default function Dashboard() {
   const [health, setHealth] = useState<Health | null>(null)
   const [status, setStatus] = useState<ScanStatus | null>(null)
-  const [files, setFiles] = useState<Doc[]>([])
+  // Only the counts: a library can hold thousands of files.
+  const [library, setLibrary] = useState<FilePage | null>(null)
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [briefing, setBriefing] = useState<Briefing | null>(null)
@@ -118,7 +120,7 @@ export default function Dashboard() {
     Promise.all([
       api.get<Health>('/health').then(setHealth),
       api.get<ScanStatus>('/organize/status').then(setStatus),
-      api.get<Doc[]>('/files').then(setFiles),
+      api.get<FilePage>('/files?limit=0').then(setLibrary),
       api.get<Subject[]>('/subjects').then(setSubjects),
       api.get<Task[]>('/tasks').then(setTasks),
       api.get<Briefing>('/kubo/briefing').then(setBriefing),
@@ -132,8 +134,9 @@ export default function Dashboard() {
   const doneThisWeek = tasks.filter(
     (t) => t.status === 'done' && t.completed_at && new Date(t.completed_at) >= monday,
   ).length
-  const subjectCount = new Set(files.filter((f) => f.subject_id !== null).map((f) => f.subject_id))
-    .size
+  const subjectCount = new Set(
+    (library?.groups ?? []).filter((g) => g.subject !== null).map((g) => g.subject),
+  ).size
 
   if (error) {
     return (
@@ -165,110 +168,117 @@ export default function Dashboard() {
       )}
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div>
-          <Band tone="glow" step={0}>
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold">{longDate(new Date())}</p>
-                <h2 className="mt-2 font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
-                  {briefing?.greeting ?? 'Hello!'}
-                </h2>
+        {/* The bands and each card stand alone: one that fails leaves the rest working. */}
+        <ErrorBoundary area="part" label="Dashboard: today">
+          <div>
+            <Band tone="glow" step={0}>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm font-semibold">{longDate(new Date())}</p>
+                  <h2 className="mt-2 font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
+                    {briefing?.greeting ?? 'Hello!'}
+                  </h2>
+                </div>
+                <PixelKubo scale={3} />
               </div>
-              <PixelKubo scale={3} />
-            </div>
-          </Band>
-          <Band tone="paper" step={1}>
-            <p className="text-xs font-bold tracking-[0.14em] text-stone-500 uppercase">
-              Kubo says
-            </p>
-            <ul className="mt-3 space-y-2 leading-snug">
-              {(briefing?.lines ?? []).map((line, i) => (
-                <li key={i} className={`flex gap-2.5 ${LINE_TONE[line.tone]}`}>
-                  <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-                  {line.link ? (
-                    <Link to={line.link} className="font-semibold underline-offset-2 hover:underline">
-                      {line.text}
-                    </Link>
-                  ) : (
-                    <span>{line.text}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Band>
-          <Band tone="shell" step={2} to="/organize">
-            <BandStat
-              value={status?.pending ?? '–'}
-              label="To organise"
-              note={status?.running ? 'Scanning now…' : 'new files waiting'}
-            />
-          </Band>
-          <Band tone="screen" step={3} to="/files" last>
-            <BandStat
-              value={files.length}
-              label="Library"
-              note={`files across ${subjectCount} ${subjectCount === 1 ? 'subject' : 'subjects'}`}
-              light
-            />
-          </Band>
-        </div>
+            </Band>
+            <Band tone="paper" step={1}>
+              <p className="text-xs font-bold tracking-[0.14em] text-stone-500 uppercase">
+                Kubo says
+              </p>
+              <ul className="mt-3 space-y-2 leading-snug">
+                {(briefing?.lines ?? []).map((line, i) => (
+                  <li key={i} className={`flex gap-2.5 ${LINE_TONE[line.tone]}`}>
+                    <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                    {line.link ? (
+                      <Link to={line.link} className="font-semibold underline-offset-2 hover:underline">
+                        {line.text}
+                      </Link>
+                    ) : (
+                      <span>{line.text}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Band>
+            <Band tone="shell" step={2} to="/organize">
+              <BandStat
+                value={status?.pending ?? '–'}
+                label="To organise"
+                note={status?.running ? 'Scanning now…' : 'new files waiting'}
+              />
+            </Band>
+            <Band tone="screen" step={3} to="/files" last>
+              <BandStat
+                value={library?.total ?? '–'}
+                label="Library"
+                note={`files across ${subjectCount} ${subjectCount === 1 ? 'subject' : 'subjects'}`}
+                light
+              />
+            </Band>
+          </div>
+        </ErrorBoundary>
 
         <div className="space-y-6">
-          <Card>
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-2xl font-extrabold tracking-tight">Assignments</h2>
-              <Link to="/tasks" aria-label="Open assignments" className="group rounded-full">
-                <ArrowCircle />
-              </Link>
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <Tile tone="bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-stone-100" value={openCount} label="To do" />
-              <Tile tone="bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200" value={questions} label="Need your answer" />
-              <Tile tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200" value={doneThisWeek} label="Done this week" />
-            </div>
-          </Card>
+          <ErrorBoundary area="part" label="Dashboard: assignments">
+            <Card>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-2xl font-extrabold tracking-tight">Assignments</h2>
+                <Link to="/tasks" aria-label="Open assignments" className="group rounded-full">
+                  <ArrowCircle />
+                </Link>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                <Tile tone="bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-stone-100" value={openCount} label="To do" />
+                <Tile tone="bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200" value={questions} label="Need your answer" />
+                <Tile tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200" value={doneThisWeek} label="Done this week" />
+              </div>
+            </Card>
+          </ErrorBoundary>
 
-          <Card pad={false} className="pb-3">
-            <h2 className="px-5 pt-5 pb-3 font-display text-2xl font-extrabold tracking-tight">
-              Coming up
-            </h2>
-            {upcoming.length > 0 ? (
-              <ul className="space-y-2 px-3">
-                {upcoming.map((t) => {
-                  const late = t.days_left !== null && t.days_left < 0
-                  return (
-                    <li key={t.id}>
-                      <Link
-                        to="/tasks"
-                        className="flex items-center gap-3 rounded-xl bg-stone-100 px-3 py-2.5 transition hover:bg-stone-200/70 dark:bg-stone-800/60 dark:hover:bg-stone-800"
-                      >
-                        <DateChip iso={t.due_at ?? ''} late={late} />
-                        <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 leading-snug font-semibold">{t.title}</span>
-                          <span className="block truncate text-xs text-stone-500">
-                            {t.subject ?? 'No subject'}
-                          </span>
-                        </span>
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
-                            late
-                              ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
-                              : 'bg-stone-50 text-stone-700 dark:bg-stone-900 dark:text-stone-300'
-                          }`}
+          <ErrorBoundary area="part" label="Dashboard: coming up">
+            <Card pad={false} className="pb-3">
+              <h2 className="px-5 pt-5 pb-3 font-display text-2xl font-extrabold tracking-tight">
+                Coming up
+              </h2>
+              {upcoming.length > 0 ? (
+                <ul className="space-y-2 px-3">
+                  {upcoming.map((t) => {
+                    const late = t.days_left !== null && t.days_left < 0
+                    return (
+                      <li key={t.id}>
+                        <Link
+                          to="/tasks"
+                          className="flex items-center gap-3 rounded-xl bg-stone-100 px-3 py-2.5 transition hover:bg-stone-200/70 dark:bg-stone-800/60 dark:hover:bg-stone-800"
                         >
-                          {dueIn(t.days_left)}
-                        </span>
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : (
-              <p className="px-5 pb-2 text-sm text-stone-500">
-                Nothing due yet. Deadlines Kubo finds in your files show up here.
-              </p>
-            )}
-          </Card>
+                          <DateChip iso={t.due_at ?? ''} late={late} />
+                          <span className="min-w-0 flex-1">
+                            <span className="line-clamp-2 leading-snug font-semibold">{t.title}</span>
+                            <span className="block truncate text-xs text-stone-500">
+                              {t.subject ?? 'No subject'}
+                            </span>
+                          </span>
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
+                              late
+                                ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
+                                : 'bg-stone-50 text-stone-700 dark:bg-stone-900 dark:text-stone-300'
+                            }`}
+                          >
+                            {dueIn(t.days_left)}
+                          </span>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="px-5 pb-2 text-sm text-stone-500">
+                  Nothing due yet. Deadlines Kubo finds in your files show up here.
+                </p>
+              )}
+            </Card>
+          </ErrorBoundary>
         </div>
       </div>
 

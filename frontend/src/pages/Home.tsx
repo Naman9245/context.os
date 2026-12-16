@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import ErrorBoundary from '../components/ErrorBoundary'
 import { SpeakerIcon, SpeakerOffIcon } from '../components/icons'
 import { KuboGlyph } from '../components/Kubo'
 import MessageBox from '../components/MessageBox'
@@ -10,7 +11,7 @@ import { greetingFor } from '../lib/prefs'
 import { useDictation } from '../lib/useDictation'
 import { useName } from '../lib/useName'
 import { useVoiceSettings } from '../lib/useVoiceSettings'
-import { canListen, canSpeak, stopSpeaking } from '../lib/voice'
+import { canSpeak, stopSpeaking } from '../lib/voice'
 
 const PROVIDER = { gemini: 'Gemini', groq: 'Groq' } as const
 
@@ -25,6 +26,8 @@ export default function Home() {
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
+  // The words in the box came (at least partly) from the mic: the event log says "voice".
+  const spoken = useRef(false)
   const dictation = useDictation({
     text,
     setText,
@@ -41,7 +44,7 @@ export default function Home() {
     api.get<Health>('/health').then(setHealth, () => setHealth(null))
     api.get<Task[]>('/tasks').then(setTasks, () => setTasks([]))
     api.get<Doc[]>('/organize/plan').then(setPlan, () => setPlan([]))
-    api.get<ChatMessage[]>('/chat').then(setChat, () => setChat([]))
+    api.get<ChatMessage[]>('/chat?limit=6').then(setChat, () => setChat([]))
   }, [])
 
   // Asking here opens the chat, which sends the question.
@@ -49,7 +52,7 @@ export default function Home() {
     const t = text.trim()
     if (!t) return
     dictation.cancel()
-    navigate('/chat', { state: { send: t } })
+    navigate('/chat', { state: { send: t, source: spoken.current ? 'voice' : 'typed' } })
   }
 
   const model = !health
@@ -79,7 +82,17 @@ export default function Home() {
           inputRef={input}
           autoFocus
           placeholder='Ask Kubo anything, or say "open my DBMS notes"'
-          dictation={canListen() ? dictation : null}
+          dictation={
+            dictation.available
+              ? {
+                  ...dictation,
+                  toggle: () => {
+                    if (!dictation.listening) spoken.current = true
+                    dictation.toggle()
+                  },
+                }
+              : null
+          }
         />
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
@@ -111,10 +124,17 @@ export default function Home() {
             Dashboard
           </Link>
         </div>
+        {/* Each card stands alone: one that fails to draw leaves the others working. */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <TaskCard tasks={tasks} />
-          <FilesCard plan={plan} />
-          <ChatCard chat={chat} />
+          <ErrorBoundary area="part" label="Home: next deadline">
+            <TaskCard tasks={tasks} />
+          </ErrorBoundary>
+          <ErrorBoundary area="part" label="Home: files to sort">
+            <FilesCard plan={plan} />
+          </ErrorBoundary>
+          <ErrorBoundary area="part" label="Home: last chat">
+            <ChatCard chat={chat} />
+          </ErrorBoundary>
         </div>
       </section>
     </div>

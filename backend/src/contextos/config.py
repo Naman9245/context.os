@@ -15,10 +15,17 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LLMProviderName = Literal["none", "gemini", "groq"]
 
+# backend/, found from this file, so `contextos serve` reads backend/.env from
+# any folder. A .env in the folder it starts from is read after it, and wins.
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+ENV_FILES = (BACKEND_DIR / ".env", Path(".env"))
+# The only port the Chrome extension knows (browser-extension/background.js).
+EXTENSION_PORT = 8000
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=ENV_FILES,
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -64,9 +71,27 @@ class Settings(BaseSettings):
     # Retries per model on "busy" errors before moving to the fallback model.
     llm_max_retries: int = 2
     llm_timeout_seconds: float = 60.0
+    # A chat turn starts no new AI request after this many seconds (the app also
+    # has a Stop button). The request already running keeps LLM_TIMEOUT_SECONDS.
+    chat_turn_seconds: float = 45.0
+
+    # The event log: what was asked and how it went, kept on this laptop only.
+    event_log_enabled: bool = True
+    event_log_days: int = 90
+    event_log_max_rows: int = 50_000
+    # Daily copies of the database kept in DATA_DIR/backups.
+    backup_keep: int = 7
+    # tesseract.exe, when it is neither on PATH nor in Program Files.
+    tesseract_cmd: str = ""
+
+    # Kubo's voice and ears (F1). Online voices are used only once chosen in Settings.
+    # Gemini's speech model (it uses GEMINI_API_KEY); Sarvam's voices and ears need
+    # their own key from sarvam.ai.
+    gemini_tts_model: str = "gemini-3.8-flash-tts"
+    sarvam_api_key: str = ""
 
     host: str = "127.0.0.1"
-    port: int = 8000
+    port: int = EXTENSION_PORT
 
     @field_validator("watch_dirs", mode="before")
     @classmethod
@@ -104,6 +129,20 @@ class Settings(BaseSettings):
     @property
     def llm_cache_dir(self) -> Path:
         return self.data_dir / "llm_cache"
+
+    @property
+    def backup_dir(self) -> Path:
+        return self.data_dir / "backups"
+
+    @property
+    def models_dir(self) -> Path:
+        """Downloaded voice and ears models (F1.10)."""
+        return self.data_dir / "models"
+
+    @property
+    def voice_dir(self) -> Path:
+        """The voice lab's recordings and results (F1.1): never in the repository."""
+        return self.data_dir / "voice"
 
 
 _settings: Settings | None = None

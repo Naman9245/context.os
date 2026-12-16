@@ -8,7 +8,10 @@ class owns everything a free tier needs around that call:
   take turns being overloaded, so a busy model is skipped at once for the next;
 - retries with backoff only on the last model in the chain;
 - an on-disk cache, so re-scanning a file never spends quota twice;
-- JSON mode validated against a Pydantic model, with one repair retry.
+- JSON mode validated against a Pydantic model, with one repair retry;
+- inside a chat turn (agent/trace.py): each request is recorded for the event
+  log, Stop is honoured before a request starts, and no new request starts
+  once the turn is out of time.
 """
 
 from __future__ import annotations
@@ -17,10 +20,12 @@ import json
 import re
 import time
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
 from typing import Literal, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from contextos.agent import trace
 from contextos.llm.cache import LLMCache
 from contextos.llm.ratelimit import RateLimiter
 
@@ -32,11 +37,14 @@ class LLMError(Exception):
 
 
 class TransientLLMError(LLMError):
-    """The model is busy or rate-limited - worth retrying, or trying the fallback."""
+    """The model is busy or rate-limited - worth retrying, or trying the fallback.
+    `network` is True when the request never got an answer (no internet, say)."""
 
-    def __init__(self, message: str, retry_after: float | None = None):
+    def __init__(self, message: str, retry_after: float | None = None, *,
+                 network: bool = False):
         super().__init__(message)
         self.retry_after = retry_after
+        self.network = network
 
 
 class ModelUnavailable(LLMError):
@@ -53,11 +61,15 @@ class ModelUnavailable(LLMError):
 QUOTA_WAIT_SECONDS = 30.0
 
 
+UnavailableKind = Literal["busy", "quota", "offline", "slow"]
+
+
 class LLMUnavailable(LLMError):
     """No model could answer. `kind` says why, so the user can be told the truth:
-    "busy" (try again in a minute) or "quota" (used up for today)."""
+    "busy" (try again in a minute), "quota" (used up for today), "offline" (no
+    model could be reached at all) or "slow" (the chat turn ran out of time)."""
 
-    def __init__(self, message: str, kind: Literal["busy", "quota"] = "busy"):
+    def __init__(self, message: str, kind: UnavailableKind = "busy"):
         super().__init__(message)
         self.kind = kind
 
@@ -109,6 +121,10 @@ class LLMProvider:
         # model -> (clock time before which it is not worth asking, why). Saves
         # paying for a busy or exhausted model on every request.
         self._cooldown: dict[str, tuple[float, str]] = {}
+        # For Diagnostics: requests left per model when the provider says (Groq
+        # does, Gemini doesn't), and the last model that answered.
+        self.quota: dict[str, dict] = {}
+        self.last_answer: dict | None = None
 
     def _limiter(self, model: str) -> RateLimiter:
         if model not in self._limiters:
@@ -133,6 +149,7 @@ class LLMProvider:
             key = self.cache.key(self.name, self.model, system, prompt, json_mode)
             cached = self.cache.get(key)
             if cached is not None:
+                trace.note_cached()
                 return cached
 
         text = self._with_fallback(system, prompt, json_mode)
@@ -167,6 +184,23 @@ class LLMProvider:
 
     # -- retry / fallback ----------------------------------------------------
 
+    def ping(self) -> str:
+        """Ask for a one-word answer, skipping the cache: is the AI answering right now?"""
+        return self._with_fallback("", "Reply with the single word OK.", False)
+
+    def status(self) -> list[dict]:
+        """Each model in the chain, and whether it is worth asking right now."""
+        now = self._clock()
+        out = []
+        for model in self.models:
+            until, why = self._cooldown.get(model, (0.0, ""))
+            if until > now:
+                state = "out of quota" if why == "quota" else "busy"
+                out.append({"model": model, "state": state, "seconds_left": round(until - now)})
+            else:
+                out.append({"model": model, "state": "ready", "seconds_left": None})
+        return out
+
     def _with_fallback(self, system: str, prompt: str, json_mode: bool) -> str:
         now = self._clock()
         cooling = {m: why for m, (until, why) in self._cooldown.items() if until > now}
@@ -179,6 +213,7 @@ class LLMProvider:
                                  kind="quota")
         last: LLMError | None = None
         busy = False
+        offline = True  # until some model answers anything at all
         for i, model in enumerate(ready):
             is_last = i == len(ready) - 1
             try:
@@ -188,25 +223,52 @@ class LLMProvider:
                                           retries=self.max_retries if is_last else 0)
             except ModelUnavailable as e:
                 last = e
+                offline = False
                 wait = e.retry_after if e.retry_after is not None else 24 * 3600
                 self._cooldown[model] = (self._clock() + min(wait, 24 * 3600), "quota")
             except TransientLLMError as e:
                 last = e
                 busy = True
+                offline = offline and e.network
                 if not is_last:
                     self._cooldown[model] = (self._clock() + self.cooldown_seconds, "busy")
+        kind: UnavailableKind = "offline" if offline else "busy" if busy else "quota"
         raise LLMUnavailable(f"no model could answer ({', '.join(ready)}): {last}",
-                             kind="busy" if busy else "quota") from last
+                             kind=kind) from last
 
     def _with_retries(self, model: str, system: str, prompt: str, json_mode: bool,
                       retries: int) -> str:
+        turn = trace.current()
         for attempt in range(retries + 1):
+            if turn is not None:
+                turn.check()  # Stop was pressed while we waited: start nothing new
+                if turn.out_of_time():
+                    raise LLMUnavailable("the chat turn ran out of time", kind="slow")
             self._limiter(model).acquire()
+            start = time.perf_counter()
             try:
-                return self._request(model, system, prompt, json_mode)
+                text = self._request(model, system, prompt, json_mode)
             except TransientLLMError as e:
+                trace.note_ai_request(model, ok=False, ms=_ms(start),
+                                      error="offline" if e.network else "busy")
                 if attempt == retries:
                     raise
                 backoff = 2.0 * (2**attempt)  # 2s, 4s, 8s...
-                self._sleep(min(e.retry_after or backoff, 30.0))
+                wait = min(e.retry_after or backoff, 30.0)
+                left = turn.seconds_left() if turn is not None else None
+                if left is not None and wait >= left:
+                    raise  # waiting would outlast the turn
+                self._sleep(wait)
+                continue
+            except LLMError as e:
+                trace.note_ai_request(model, ok=False, ms=_ms(start), error=type(e).__name__)
+                raise
+            trace.note_ai_request(model, ok=True, ms=_ms(start))
+            self.last_answer = {"model": model, "at": datetime.now(UTC).isoformat(
+                timespec="seconds")}
+            return text
         raise AssertionError("unreachable")
+
+
+def _ms(start: float) -> float:
+    return (time.perf_counter() - start) * 1000

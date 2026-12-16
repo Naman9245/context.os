@@ -321,6 +321,12 @@ flowchart LR
 - **Done when** the results table is in this file and the defaults are chosen
   from it.
 
+**Results** (F1's voice lab, Settings → Voice lab; "Copy as Markdown" there
+writes this table): not yet run. The lab and every engine are built (16
+December 2026); the table needs your recordings and ratings on this laptop.
+Edge's Natural voices are measured in the lab as "This browser's voice" when
+the lab is opened in Edge.
+
 ### V1. Hinglish and Chrome control (M)
 
 - **Rules**: the Hindi verbs and amounts from section 4.6, plus "ruko" and

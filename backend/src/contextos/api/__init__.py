@@ -2,7 +2,18 @@
 
 from fastapi import APIRouter
 
-from contextos.api import browser, chat, files, health, organize, subjects, tasks
+from contextos.api import (
+    browser,
+    chat,
+    diagnostics,
+    events,
+    files,
+    health,
+    organize,
+    subjects,
+    tasks,
+    voice,
+)
 
 router = APIRouter()
 router.include_router(health.router)
@@ -12,3 +23,6 @@ router.include_router(files.router)
 router.include_router(tasks.router)
 router.include_router(chat.router)
 router.include_router(browser.router)
+router.include_router(events.router)
+router.include_router(diagnostics.router)
+router.include_router(voice.router)

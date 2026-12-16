@@ -1,39 +1,115 @@
 // Thin fetch wrapper for the FastAPI backend. All routes live under /api.
+//
+// Every failure becomes one readable ApiError: the server's own message, the
+// error id of an unexpected server error ("Something went wrong (error 7f3a2c).
+// Kubo kept a note."), or a plain sentence when the server can't be reached or
+// takes too long. Never a stack trace.
 
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  /** Set for unexpected server errors: the id the full trace is logged under. */
+  errorId: string | null
+  constructor(status: number, message: string, errorId: string | null = null) {
     super(message)
+    this.name = 'ApiError'
     this.status = status
+    this.errorId = errorId
+  }
+  // String(error) is how pages show errors: the message alone, no "Error:" prefix.
+  toString() {
+    return this.message
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  if (!res.ok) {
-    let detail = res.statusText
-    try {
-      const data = await res.json()
-      detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)
-    } catch {
-      // not JSON - keep the status text
-    }
-    throw new ApiError(res.status, detail)
+/** Most requests answer in milliseconds; past this the server is stuck or gone. */
+export const DEFAULT_TIMEOUT_MS = 30_000
+
+export const UNREACHABLE = "Can't reach ContextOS. Is it running? Start it with `contextos serve`."
+export const TOO_SLOW = 'ContextOS took too long to answer. Try again.'
+
+/** The readable message in an error response body ({detail} or {detail, error_id}). */
+export function messageFrom(body: unknown, fallback: string): { message: string; errorId: string | null } {
+  if (!body || typeof body !== 'object') return { message: fallback, errorId: null }
+  const { detail, error_id } = body as { detail?: unknown; error_id?: unknown }
+  const errorId = typeof error_id === 'string' ? error_id : null
+  if (typeof detail === 'string' && detail) return { message: detail, errorId }
+  // A form that didn't validate: FastAPI lists each problem.
+  if (Array.isArray(detail) && detail.length > 0) {
+    const parts = detail.map((d) => {
+      const item = d as { msg?: unknown; loc?: unknown }
+      const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : null
+      const msg = typeof item.msg === 'string' ? item.msg : 'is not valid'
+      return field && field !== 'body' ? `${field}: ${msg}` : msg
+    })
+    return { message: parts.join('; '), errorId }
   }
-  return res.status === 204 ? (undefined as T) : res.json()
+  return { message: fallback, errorId }
+}
+
+export type RequestOptions = {
+  /** Give up after this long (default 30 s). 0 waits for ever. */
+  timeoutMs?: number
+  /** Cancel from outside, e.g. a Stop button. */
+  signal?: AbortSignal
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  opts: RequestOptions = {},
+  answer: 'json' | 'text' = 'json',
+): Promise<T> {
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  const signals = [opts.signal, timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined].filter(
+    (s): s is AbortSignal => s !== undefined,
+  )
+  // A Blob (a recording) is sent as it is; anything else as JSON.
+  const raw = body instanceof Blob
+  let res: Response
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      headers:
+        body === undefined
+          ? undefined
+          : { 'Content-Type': raw ? body.type || 'application/octet-stream' : 'application/json' },
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
+      signal: signals.length === 0 ? undefined : signals.length === 1 ? signals[0] : AbortSignal.any(signals),
+    })
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'TimeoutError') throw new ApiError(0, TOO_SLOW)
+    if (e instanceof DOMException && e.name === 'AbortError') throw e // stopped on purpose
+    throw new ApiError(0, UNREACHABLE)
+  }
+  if (!res.ok) {
+    let parsed: unknown = null
+    try {
+      parsed = await res.json()
+    } catch {
+      // not JSON (a proxy's error page, say): keep the status text
+    }
+    const { message, errorId } = messageFrom(parsed, res.statusText || `HTTP ${res.status}`)
+    throw new ApiError(res.status, message, errorId)
+  }
+  if (res.status === 204) return undefined as T
+  return answer === 'text' ? ((await res.text()) as T) : res.json()
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
-  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
-  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
-  del: <T>(path: string) => request<T>('DELETE', path),
+  get: <T>(path: string, opts?: RequestOptions) => request<T>('GET', path, undefined, opts),
+  /** A plain-text answer (a Markdown report, say). */
+  text: (path: string, opts?: RequestOptions) => request<string>('GET', path, undefined, opts, 'text'),
+  /** Send a file's bytes as the body (a WAV recording): never the user's words in the URL. */
+  upload: <T>(path: string, file: Blob, opts?: RequestOptions) => request<T>('POST', path, file, opts),
+  post: <T>(path: string, body?: unknown, opts?: RequestOptions) => request<T>('POST', path, body ?? {}, opts),
+  put: <T>(path: string, body: unknown, opts?: RequestOptions) => request<T>('PUT', path, body, opts),
+  patch: <T>(path: string, body: unknown, opts?: RequestOptions) => request<T>('PATCH', path, body, opts),
+  del: <T>(path: string, opts?: RequestOptions) => request<T>('DELETE', path, undefined, opts),
 }
+
+/** True when a request was cancelled on purpose (Stop, leaving the page). */
+export const wasAborted = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
 
 // Said when the chat history changes (a message sent, the chat cleared), so the
 // sidebar's "Recent" list can reload.
@@ -48,13 +124,21 @@ export type Health = {
   status: string
   version: string
   build: string | null
+  system: 'windows' | 'linux' | 'mac' | string
   llm_provider: 'none' | 'gemini' | 'groq'
   llm_model: string | null
   ocr_available: boolean
+  /** The command that installs Tesseract on this kind of computer. */
+  ocr_install: string
   watching: boolean
   notifications_available: boolean
   browser_extension: boolean
   extension_folder: string
+  port: number
+  /** The only port the Chrome extension connects to. */
+  extension_port: number
+  /** False when the database failed SQLite's check at start. */
+  db_ok: boolean
   reminder_days: number[]
   library_root: string
   watch_dirs: string[]
@@ -96,6 +180,22 @@ export type Doc = {
   status: 'new' | 'planned' | 'organized' | 'skipped'
   deadlines: Deadline[]
   updated_at: string
+}
+
+/** Every semester and subject in a filtered list, with how many files it holds. */
+export type FileGroup = {
+  semester: string | null
+  subject: string | null
+  subject_color: string | null
+  count: number
+}
+
+export type FilePage = {
+  items: Doc[]
+  total: number
+  offset: number
+  limit: number
+  groups: FileGroup[]
 }
 
 export type ScanReport = {
@@ -173,8 +273,65 @@ export type ChatMessage = {
   actions: ChatAction[]
   suggestions: string[]
   by: string | null
+  feedback?: 'up' | 'down' | null
+  correction?: string | null
   tasks: Task[]
   files: Doc[]
 }
 
 export type ChatExchange = { user: ChatMessage; reply: ChatMessage }
+
+export type KuboEvent = {
+  id: number
+  at: string
+  source: 'typed' | 'voice' | 'orb'
+  text: string
+  route: string
+  intent: string | null
+  actions: { label: string; ok: boolean }[] | null
+  outcome: 'ok' | 'failed' | 'unclear' | 'stopped' | 'error'
+  total_ms: number
+  stages: { stage: string; ms?: number; [key: string]: unknown }[] | null
+  ai_requests: number
+  feedback: 'up' | 'down' | null
+  correction: string | null
+  error_id: string | null
+}
+
+export type EventPage = {
+  items: KuboEvent[]
+  total: number
+  oldest: string | null
+  enabled: boolean
+  keep_days: number
+  max_rows: number
+}
+
+export type Timing = { at: string; method: string; route: string; status: number; ms: number }
+
+export type Diagnostics = {
+  version: string
+  build: string | null
+  system: string
+  python: string
+  port: number
+  started_at: string | null
+  ai: {
+    provider: string
+    model: string | null
+    models: { model: string; state: string; seconds_left: number | null }[]
+    quota: Record<string, { requests_left: number; requests_per_day: number | null; resets_in: string | null }>
+    last_answer: { model: string; at: string } | null
+  }
+  database: {
+    ok: boolean
+    detail: string
+    size_bytes: number | null
+    backups: { name: string; size_bytes: number; modified: string }[]
+  }
+  events: { count: number; oldest: string | null }
+  requests: { count: number; p50_ms: number | null; p95_ms: number | null; slowest_today: Timing[] }
+  errors: { at: string; error_id: string; source: string; where: string; kind: string; message: string }[]
+  log_file: string
+  report: string
+}

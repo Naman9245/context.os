@@ -49,7 +49,7 @@ def test_full_organise_flow(client, settings, session):
     assert (settings.library_root / "Sem 1" / "Maths" / "Notes" / "Random.pdf").exists()
 
     files = client.get("/api/files").json()
-    assert len(files) == 3
+    assert files["total"] == 3 and len(files["items"]) == 3
     assert client.get("/api/organize/status").json()["pending"] == 0
 
     # A rescan must not pick the organised files up again.

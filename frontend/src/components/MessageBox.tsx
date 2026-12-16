@@ -6,15 +6,18 @@ import { PixelKubo } from './Kubo'
 /**
  * The one big message box, with pixel Kubo sitting on its top edge.
  * Enter sends, Shift+Enter starts a new line. The box grows with what you type
- * or say, and follows the newest words while you dictate.
+ * or say, and follows the newest words while you dictate. While Kubo works,
+ * Send becomes Stop (when the page passes `onStop`).
  */
 export default function MessageBox({
   value,
   onChange,
   onSend,
+  onStop,
   kubo,
   inputRef,
   sending = false,
+  slow = false,
   dictation = null,
   voice = null,
   placeholder = 'Ask Kubo anything...',
@@ -25,9 +28,13 @@ export default function MessageBox({
   value: string
   onChange: (text: string) => void
   onSend: () => void
+  /** Stop the turn Kubo is working on. */
+  onStop?: () => void
   kubo: KuboState
   inputRef: RefObject<HTMLTextAreaElement | null>
   sending?: boolean
+  /** Kubo has been working for a while: say so. */
+  slow?: boolean
   dictation?: { listening: boolean; seconds: number; toggle: () => void } | null
   voice?: { on: boolean; toggle: () => void } | null
   placeholder?: string
@@ -68,7 +75,9 @@ export default function MessageBox({
       ? `● Listening ${clock}`
       : `● Listening ${clock} · tap the mic when you're done, then send`
     : sending
-      ? '● Kubo is working'
+      ? slow
+        ? '● Still working'
+        : '● Kubo is working'
       : ''
 
   return (
@@ -143,15 +152,27 @@ export default function MessageBox({
               {listening ? <StopIcon /> : <MicIcon />}
             </button>
           )}
-          <button
-            type="submit"
-            disabled={!value.trim() || sending}
-            aria-label="Send"
-            title="Send (Enter)"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-glow text-stone-950 transition hover:bg-glow/85 disabled:bg-stone-200 disabled:text-stone-400 dark:disabled:bg-stone-700 dark:disabled:text-stone-500"
-          >
-            <SendIcon />
-          </button>
+          {sending && onStop ? (
+            <button
+              type="button"
+              onClick={onStop}
+              aria-label="Stop"
+              title="Stop Kubo"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-900 text-stone-50 transition hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
+            >
+              <StopIcon />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!value.trim() || sending}
+              aria-label="Send"
+              title="Send (Enter)"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-glow text-stone-950 transition hover:bg-glow/85 disabled:bg-stone-200 disabled:text-stone-400 dark:disabled:bg-stone-700 dark:disabled:text-stone-500"
+            >
+              <SendIcon />
+            </button>
+          )}
         </div>
       </form>
     </div>

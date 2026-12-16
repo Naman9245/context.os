@@ -4,14 +4,19 @@
 2. Anything else goes to the LLM, which answers and may pick ONE action from
    the same allowlist the rules use (agent/tools.py).
 3. Without an LLM (or when it is out of quota) Kubo says what it can do.
+
+Each turn is traced for the event log (agent/trace.py): the rules, the AI
+request and every action are timed stages, and Stop is checked before each
+action starts.
 """
 
 from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from datetime import datetime
-from typing import Literal
+from typing import Literal, TypeVar
 
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
@@ -19,6 +24,7 @@ from sqlmodel import Session, select
 from contextos.agent.intents import correction_target, parse, split_steps
 from contextos.agent.kubo import NAME, build_briefing, greeting
 from contextos.agent.tools import SUGGESTIONS, Reply, Tools, is_vague
+from contextos.agent.trace import current, mark, note_intent, stage
 from contextos.config import Settings
 from contextos.llm import LLMProvider
 from contextos.models import ChatMessage, Subject, Task, TaskStatus
@@ -27,6 +33,8 @@ from contextos.tasks.service import long_date, short_date
 log = logging.getLogger(__name__)
 
 HISTORY_FOR_LLM = 10
+
+R = TypeVar("R", bound=Reply | None)
 
 HELP = (
     f"I'm {NAME}, your study assistant. I can:\n"
@@ -148,27 +156,53 @@ _CLAIMS_ACTION = re.compile(
     r"|\bi(?:'ve| have)? (?:opened|played|started|launched|searched|loaded|clicked)\b", re.I)
 
 
+# Why the AI could not answer, by LLMUnavailable.kind: always the truth.
+_UNAVAILABLE = {
+    "busy": "Google's AI is overloaded right now (try again in a minute)",
+    "quota": "my free AI quota is used up for now",
+    "offline": "I can't reach the internet right now, so my AI brain is out of reach",
+    "slow": "my AI brain is taking too long to answer right now",
+}
+_UNREACHABLE = "I couldn't reach my AI brain just now"
+
+
+def _act(tool: str, call: Callable[[], R]) -> R:
+    """Run one of Kubo's tools as a timed stage - unless the student pressed Stop."""
+    turn = current()
+    if turn is not None:
+        turn.check()
+    with stage("act", tool=tool) as record:
+        reply = call()
+        if reply is not None:
+            record["ok"] = not reply.unresolved and all(a.get("ok", True)
+                                                        for a in reply.actions)
+        return reply
+
+
 def _ask_llm(session: Session, llm: LLMProvider, text: str, tools: Tools, now: datetime,
              ctx: dict | None) -> Reply:
     prompt = (f"{_context(session, now, ctx)}\n\nRecent conversation:\n{_history(session)}"
               f"\n\nStudent: {text}")
-    try:
-        plan = llm.complete_json(prompt, ChatPlan, system=SYSTEM)
-    except Exception as e:  # out of quota, overloaded, offline, bad reply...
-        log.warning("chat LLM failed: %s", e)
-        kind = getattr(e, "kind", None)
-        if kind == "busy":
-            why = "Google's AI is overloaded right now (try again in a minute)"
-        elif kind == "quota":
-            why = "my free AI quota is used up for now"
-        else:
-            why = "I couldn't reach my AI brain just now"
-        return Reply(f"Sorry, {why}. I can still open apps, play music, search the web and "
-                     "track your assignments - try one of these:", suggestions=SUGGESTIONS)
-    done = _run_plan(tools, plan, ctx)
+    with stage("ai", provider=llm.name) as ai:
+        try:
+            plan = llm.complete_json(prompt, ChatPlan, system=SYSTEM)
+        except Exception as e:  # out of quota, overloaded, offline, bad reply...
+            log.warning("chat LLM failed: %s", e)
+            kind = getattr(e, "kind", None)
+            ai["ok"] = False
+            ai["error"] = kind or type(e).__name__
+            mark(ai_failed=True)
+            return Reply(f"Sorry, {_UNAVAILABLE.get(kind, _UNREACHABLE)}. I can still open "
+                         "apps, play music, search the web and track your assignments - try "
+                         "one of these:", suggestions=SUGGESTIONS)
+        ai["action"] = plan.action
+    note_intent(plan.action if plan.action != "none" else "answer")
+    done = _act(plan.action, lambda: _run_plan(tools, plan, ctx)) \
+        if plan.action != "none" else None
     if done is None:
         said = plan.reply.strip()
         if _CLAIMS_ACTION.search(said):
+            mark(unclear=True)
             return Reply("Sorry, I can't do that part myself yet.", suggestions=SUGGESTIONS,
                          by=llm.name, unresolved=True)
         return Reply(said or "Hmm, could you say that another way?", by=llm.name)
@@ -216,7 +250,11 @@ def respond(session: Session, text: str, *, settings: Settings, llm: LLMProvider
     # "open YouTube and then search X and then open the first video": in order, each
     # step seeing what the one before it did. Stop at the first step that fails.
     replies: list[Reply] = []
-    for step in steps:
+    turn = current()
+    for number, step in enumerate(steps, start=1):
+        if turn is not None:
+            turn.check()
+            turn.step = number
         reply = _respond_one(session, step, tools, llm, now, ctx, chained=True)
         replies.append(reply)
         ctx = reply.context or ctx
@@ -244,20 +282,26 @@ def _combine(replies: list[Reply], steps: list[str]) -> Reply:
 
 def _respond_one(session: Session, text: str, tools: Tools, llm: LLMProvider | None,
                  now: datetime, ctx: dict | None, *, chained: bool) -> Reply:
+    with stage("rules") as rules:
+        target = correction_target(text)
+        correcting = bool(target and ctx and ctx.get("kind") in ("search", "play"))
+        intent = None if correcting else parse(text)
+        rules["intent"] = "correction" if correcting else intent.name if intent else None
     # "not on YouTube, I want Spotify": repeat the last request where they asked.
-    target = correction_target(text)
-    if target and ctx and ctx.get("kind") in ("search", "play"):
-        return tools.redo(ctx, target)
+    if correcting:
+        note_intent("correction")
+        return _act("redo", lambda: tools.redo(ctx, target))
 
-    intent = parse(text)
+    if intent is not None:
+        note_intent(intent.name)
     # "open it" / "mark it done": "it" is whatever Kubo just showed.
     if intent is not None and intent.name == "open_result":
-        reply = tools.open_result(ctx)
+        reply = _act("open_result", lambda: tools.open_result(ctx))
         if not reply.unresolved or llm is None:
             return reply
         return _ask_llm(session, llm, text, tools, now, ctx)
     if intent is not None and intent.name == "complete_task" and is_vague(intent.args["q"]):
-        reply = tools.complete_in_context(ctx)
+        reply = _act("complete_task", lambda: tools.complete_in_context(ctx))
         if not reply.unresolved or llm is None:
             return reply
         return _ask_llm(session, llm, text, tools, now, ctx)
@@ -278,24 +322,23 @@ def _respond_one(session: Session, text: str, tools: Tools, llm: LLMProvider | N
                 reply = Reply(f"It's {now.strftime('%I:%M %p').lstrip('0')}, "
                               f"{long_date(now)}.")
             case "play":
-                reply = tools.play(a["q"], a.get("where") or _inherited(ctx, chained,
-                                                                        MUSIC_SITES))
+                where = a.get("where") or _inherited(ctx, chained, MUSIC_SITES)
+                reply = _act("play", lambda: tools.play(a["q"], where))
             case "search":
-                reply = tools.search(a["q"], a.get("where") or _inherited(ctx, chained,
-                                                                          SEARCH_SITES)
-                                     or "google")
+                where = a.get("where") or _inherited(ctx, chained, SEARCH_SITES) or "google"
+                reply = _act("search", lambda: tools.search(a["q"], where))
             case "organize":
-                reply = tools.organize()
+                reply = _act("organize", tools.organize)
             case "list_tasks":
-                reply = tools.list_tasks(a.get("when"))
+                reply = _act("list_tasks", lambda: tools.list_tasks(a.get("when")))
             case "complete_task":
-                reply = tools.complete_task(a["q"])
+                reply = _act("complete_task", lambda: tools.complete_task(a["q"]))
             case "add_task":
-                reply = tools.add_task(a["q"])
+                reply = _act("add_task", lambda: tools.add_task(a["q"]))
             case "find_files":
-                reply = tools.find_files(a["q"])
+                reply = _act("find_files", lambda: tools.find_files(a["q"]))
             case "open":
-                reply = tools.open(a["target"])
+                reply = _act("open", lambda: tools.open(a["target"]))
 
     # "search me THIS on wikipedia" only makes sense with the conversation: ask the LLM.
     query = intent.args.get("q") or intent.args.get("target") if intent else None
@@ -305,6 +348,9 @@ def _respond_one(session: Session, text: str, tools: Tools, llm: LLMProvider | N
     if llm is not None:
         return _ask_llm(session, llm, text, tools, now, ctx)
     if reply is not None:
+        if reply.unresolved:
+            mark(unclear=True)
         return reply
+    mark(unclear=True)
     return Reply(f"I'm not sure how to help with that yet. {greeting(now).split('!')[0]}! "
                  "Here are some things I can do:", suggestions=SUGGESTIONS)

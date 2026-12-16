@@ -35,6 +35,17 @@ class GroqProvider(LLMProvider):
         self._client = client or httpx.Client(timeout=timeout)
         self._headers = {"Authorization": f"Bearer {api_key}"}
 
+    def _note_quota(self, model: str, headers: httpx.Headers) -> None:
+        """Groq says how many requests are left today; Diagnostics shows it."""
+        left = headers.get("x-ratelimit-remaining-requests", "")
+        if left.isdigit():
+            limit = headers.get("x-ratelimit-limit-requests", "")
+            self.quota[model] = {
+                "requests_left": int(left),
+                "requests_per_day": int(limit) if limit.isdigit() else None,
+                "resets_in": headers.get("x-ratelimit-reset-requests"),
+            }
+
     def _request(self, model: str, system: str, prompt: str, json_mode: bool) -> str:
         messages = [{"role": "user", "content": prompt}]
         if system:
@@ -46,8 +57,9 @@ class GroqProvider(LLMProvider):
         try:
             r = self._client.post(API, headers=self._headers, json=body)
         except httpx.TransportError as e:
-            raise TransientLLMError(f"network error: {e}") from e
+            raise TransientLLMError(f"network error: {e}", network=True) from e
 
+        self._note_quota(model, r.headers)
         header = r.headers.get("retry-after", "")
         delay = float(header) if header.replace(".", "", 1).isdigit() else None
         if r.status_code == 429:

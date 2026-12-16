@@ -107,6 +107,9 @@ Paths are under `frontend/src/`.
 | `Sidebar` | `components/Sidebar.tsx` | the navigation, on wide screens and in the phone drawer |
 | `Page` | `components/Page.tsx` | each page's title and subtitle; `ComingSoon` for a later phase's page |
 | `Band` | `pages/Dashboard.tsx` | the Dashboard's stack (glow, card, shell, screen); Dashboard only |
+| `ErrorBoundary` | `components/ErrorBoundary.tsx` | wraps each independent part (`area`: page, part, panel; `label` names it in the log). A part that fails shows the red error card ("This part didn't load", Try again, Copy details) and the rest keeps working |
+| `Toaster`, `toast()` | `components/Toaster.tsx`, `lib/toast.ts` | short messages at the top for a failure with no other place to show it; drawn once, in `Layout` |
+| `buttonClass` | `components/buttonStyles.ts` | a button's look for a link that acts as one (a download) |
 | icons | `components/icons.tsx` | 24px stroke icons drawn for the app, coloured by `currentColor` |
 
 ## 6. Layout

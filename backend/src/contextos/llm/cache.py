@@ -1,9 +1,12 @@
-"""On-disk cache of LLM replies, so the same question is never paid for twice."""
+"""On-disk cache of LLM replies, so the same question is never paid for twice.
+
+Entries older than 90 days are trimmed at start (maintenance.py)."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import time
 from pathlib import Path
 
 
@@ -35,3 +38,21 @@ class LLMCache:
 
     def drop(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)
+
+    def trim(self, days: float, now: float | None = None) -> int:
+        """Delete replies cached more than `days` ago; returns how many went."""
+        if not self.directory.is_dir():
+            return 0
+        cutoff = (time.time() if now is None else now) - days * 86400
+        removed = 0
+        for path in self.directory.glob("*/*.txt"):
+            try:
+                if path.stat().st_mtime < cutoff:
+                    path.unlink()
+                    removed += 1
+            except OSError:
+                continue
+        for folder in self.directory.iterdir():
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        return removed

@@ -9,7 +9,7 @@ look. Where they disagree about order, these PRDs win.
 
 | Phase | PRD | The student gets |
 |---|---|---|
-| F0 | [Bedrock](F0-bedrock.md) | an app that does not crash or lag, and tests that prove it |
+| F0 | [Bedrock](F0-bedrock.md) | an app that does not crash or lag, and tests that prove it (built 1 December 2026; CI runs on the first push) |
 | F1 | [Voice and ears](F1-voice.md) | a voice that sounds like a person, and ears that understand Hinglish |
 | F2 | [Talk from anywhere](F2-anywhere.md) | press a key in any app and talk; no window needed |
 | F3 | [Conversation](F3-conversation.md) | talking to Kubo feels natural: short, warm, in your language |
@@ -157,6 +157,10 @@ phases; each has a recommendation.
    before it? *Recommended: after F4, so it is built on the agent and voice.*
 7. ASSISTANT.md section 11 (WhatsApp sending, auto-sort categories, folder
    names) still applies to F6.
+8. **The agent's engine** (F4): our own loop, PydanticAI, LangGraph, or
+   LangGraph with PydanticAI running each step? *Decided 1 December 2026: F4
+   starts with a trial of all four on the same tasks (F4.0), and the simplest
+   that passes every measure wins. Pydantic itself is already used throughout.*
 
 ## 7. How each PRD is written
 

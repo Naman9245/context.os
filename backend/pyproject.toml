@@ -30,8 +30,20 @@ ingest = [
     "python-pptx>=1.0",
     "watchdog>=5.0",
 ]
-# Phase 03. Reminder scheduling and desktop notifications.
-reminders = ["apscheduler>=3.10,<4", "plyer>=2.1"]
+# Phase 03. Desktop notifications (reminders are checked by a plain thread).
+reminders = ["plyer>=2.1"]
+# F1, Kubo's voice and ears on the laptop. faster-whisper is MIT and brings Silero
+# VAD; piper-tts is GPL-3.0, and kokoro-onnx's phonemizer (espeak-ng) is GPL-3.0:
+# fine to install and use, but an installer that bundles them must follow the GPL.
+# Models are never downloaded by these packages: Kubo downloads them, with consent.
+voice = [
+    "numpy>=1.26",
+    "httpx>=0.27",
+    "onnxruntime>=1.18",
+    "faster-whisper>=1.1",
+    "piper-tts>=1.3",
+    "kokoro-onnx>=0.4",
+]
 dev = ["pytest>=8.0", "ruff>=0.6", "httpx>=0.27"]
 
 [project.scripts]

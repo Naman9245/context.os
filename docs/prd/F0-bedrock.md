@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | proposed, 30 November 2026 |
+| Status | built 1 December 2026 (branch `f0-bedrock`); CI is written and runs on the first push |
 | Size | S to M (one to two weeks of part-time work) |
 | Needs | nothing |
 | Takes over | PLAN.md phase 04b, items 2 to 7 |
@@ -161,17 +161,57 @@ than 90 days trimmed at start; APScheduler dropped from the `reminders` extra.
 
 ## Done when
 
-- [ ] A test that makes a page throw shows its error card while the sidebar and
-      other pages still work.
-- [ ] A test that makes a route raise gets `{detail, error_id}`, and the log
-      holds the trace under that id.
-- [ ] CI runs every suite on Windows and Linux and is green.
-- [ ] The end-to-end suite passes in both modes at both widths with no console
-      errors.
-- [ ] The big fixture meets every number in the quality bar.
-- [ ] Every chat turn appears in the event log with its stage timings, and
-      "Delete all" empties it.
-- [ ] A server started with `pythonw` writes its log and serves the app.
+- [x] A test that makes a page throw shows its error card while the sidebar and
+      other pages still work (`e2e/flows.spec.ts`, "a part that fails").
+- [x] A test that makes a route raise gets `{detail, error_id}`, and the log
+      holds the trace under that id (`tests/test_bedrock.py`).
+- [ ] CI runs every suite on Windows and Linux and is green
+      (`.github/workflows/ci.yml` is written; it first runs on GitHub with the
+      first push of this branch).
+- [x] The end-to-end suite passes in both modes at both widths with no console
+      errors (32 of 32, 1 December 2026).
+- [x] The big fixture meets every number in the quality bar (measured below).
+- [x] Every chat turn appears in the event log with its stage timings, and
+      "Delete all" empties it (`tests/test_events.py`, and end to end).
+- [x] A server started with `pythonw` writes its log and serves the app
+      (checked by hand on Windows; `tests/test_bedrock.py` covers the missing
+      stdout and stderr).
+
+## Measured, 1 December 2026
+
+On the reference laptop (i5-10210U, 16 GB, no GPU, Windows 11), with Chrome and
+other apps open, against `scripts/make_big_fixture.py` (10,000 documents in 40
+subjects, 1,000 assignments, 5,000 chat messages):
+
+| Measure | Target | Measured |
+|---|---|---|
+| API p95 without AI, big fixture | under 200 ms | 110 to 170 ms over every endpoint (`scripts/bench.py`); the slowest, `/api/tasks` with 950 assignments, p95 139 ms |
+| Files: open with 10,000 documents | under 1 s | median 290 to 494 ms |
+| Files: search as you type | within 150 ms | median 79 to 81 ms after the last key |
+| Long tasks while scrolling or typing | none over 100 ms | none (none even over 50 ms) |
+| Backend memory, idle | under 300 MB | 121 MB |
+| Console errors in the end-to-end suite | zero | zero |
+
+The browser numbers come from `node e2e/perf/measure.mjs`. Getting there took:
+one query for every subject's file count (it was one per subject: 620 ms),
+indexes on `Document.subject_id` and `Task.source_document_id` and a covering
+index for the Files list, sorting the Files list in Python from one narrow
+query (a deep page cost 470 ms), loading the chat's cards for a whole page at
+once, building the assignment list from plain rows, and asking for search
+results at every keystroke instead of after a pause.
+
+## Decided while building
+
+- **Open question 1:** the event log keeps 90 days by default;
+  `EVENT_LOG_DAYS` changes it and `EVENT_LOG_ENABLED=false` turns it off. A
+  choice in Settings can come with F5, which uses the log.
+- **Open question 2:** the newest reply always shows thumbs up and down; older
+  ones show them on hover, or always once rated. "That's not what I meant"
+  saves the one-line answer and also sends it, so Kubo tries again at once.
+- **Stop** ends a turn at its next safe point; an AI request already on its way
+  finishes first (and is cached), but nothing is said, opened or saved.
+- The Files list moved from "every file at once" to pages of 60 with server
+  search: `/api/files` now returns `{items, total, offset, limit, groups}`.
 
 ## Risks
 

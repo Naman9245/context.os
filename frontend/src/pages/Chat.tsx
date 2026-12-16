@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import ChatPanel from '../components/ChatPanel'
+import ChatPanel, { type Source } from '../components/ChatPanel'
 import { KuboGlyph } from '../components/Kubo'
 
 export default function Chat() {
@@ -8,9 +8,9 @@ export default function Chat() {
   const navigate = useNavigate()
   // A question asked on Home arrives here once. It is dropped from the browser
   // history straight away, so reloading the page does not send it again.
-  const [initial] = useState(() => (location.state as { send?: string } | null)?.send)
+  const [initial] = useState(() => location.state as { send?: string; source?: Source } | null)
   useEffect(() => {
-    if (initial) navigate(location.pathname, { replace: true, state: null })
+    if (initial?.send) navigate(location.pathname, { replace: true, state: null })
   }, [initial, navigate, location.pathname])
 
   return (
@@ -20,7 +20,7 @@ export default function Chat() {
         <h1 className="font-semibold">Chat with Kubo</h1>
       </header>
       <div className="min-h-0 flex-1">
-        <ChatPanel initialText={initial} />
+        <ChatPanel initialText={initial?.send} initialSource={initial?.source} />
       </div>
     </section>
   )

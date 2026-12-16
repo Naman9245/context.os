@@ -42,24 +42,32 @@ PRDs and the older plans disagree about order, the PRDs win.
 | 05 Kubo chat + local actions | done - rules-first intents (open apps/sites, play, search, what's due, add/finish tasks, find/open files, organise), LLM fallback picks one allowlisted action or answers study questions; chat history; Chat page, Home's message box, and Kubo's corner panel on the other pages |
 | 05b Voice | done - Kubo reads replies (and their task/file cards) aloud via the browser's speechSynthesis; mic button uses Chrome's SpeechRecognition (en-IN default); voice, speed, language in Settings, stored per browser |
 | Kubo v2 look | done - Khushi renamed Kubo; the Robot UI: sidebar and phone drawer, chat-first Home, pixel Kubo on the message box, Kubo's colours in light and dark (docs/DESIGN.md). The 3D Kubo is planned in docs/KUBO.md |
-| F0-F7 Foundation: bedrock, voice and ears, talk from anywhere, conversation, agent brain, learning loop, hands, ship it | next, F0 first - one PRD per phase in docs/prd |
+| F0 Bedrock | built 1 Dec 2026 on branch f0-bedrock - error ids and boundaries, the log file, request timing, the event log with feedback, Stop, safe migrations and daily backups, paged Files, Diagnostics, CI, Playwright; quality bar met on the 10,000-file fixture (docs/prd/F0-bedrock.md). CI runs on the first push |
+| F1 Voice and ears | built 16 Dec 2026 on branch f0-bedrock - the voice lab, laptop and online voices and ears behind one voice service, downloads with consent, the speech normaliser. The laptop voice is chosen by ear (Piper Alba, Kokoro Alpha for Hinglish, 17 Dec); the ears wait for the student's recordings in the lab (docs/prd/F1-voice.md) |
+| F2-F7 Foundation: talk from anywhere, conversation, agent brain, learning loop, hands, ship it | next, F2 first - one PRD per phase in docs/prd |
 | 06-08 Notes search and RAG, exam mode, more inboxes | planned after the foundation - see docs/PLAN.md (04b is folded into F0 and F2, 09 into F7) |
 | V0-V9 Hands-free assistant: Hinglish voice, Chrome and PDF control, desktop app, media sorting, WhatsApp | regrouped into F1 to F6 - design in docs/ASSISTANT.md |
 
 ## Commands
 
 ```bash
-# backend (from backend/)
+# backend (from backend/). On Windows the venv's programs are in .venv\Scripts
+# (.venv\Scripts\python, .venv\Scripts\contextos) instead of .venv/bin.
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev,llm,ingest]"
-.venv/bin/contextos serve --reload          # API on :8000
-.venv/bin/python -m pytest -q && .venv/bin/ruff check src tests
+.venv/bin/pip install -e ".[voice]"         # Kubo's laptop voices and ears (F1); models download in the voice lab
+.venv/bin/contextos serve --reload          # API on :8000; log in DATA_DIR/logs/contextos.log
+.venv/bin/python -m pytest -q && .venv/bin/ruff check src tests scripts
 .venv/bin/python scripts/make_demo_files.py /tmp/demo/Downloads   # messy files to try it on
+.venv/bin/python scripts/e2e_server.py 8765  # the built app on fresh demo files, AI off
+.venv/bin/python scripts/make_big_fixture.py /tmp/big && .venv/bin/python scripts/bench.py /tmp/big
 
 # frontend (from frontend/)
 npm install
 npm run dev                                  # :5173, proxies /api to :8000
 npm run build                                # dist/ is then served by `contextos serve`
 npm test                                     # vitest: pure helpers like lib/voice.ts
+npm run build && npm run e2e                 # Playwright in the installed Chrome: 4 servers, 40 runs
+node e2e/perf/measure.mjs http://127.0.0.1:8790   # Files speed on a server running the big fixture
 
 # browser extension (from the repo root)
 node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try it in Chrome
@@ -81,6 +89,28 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
 - Heavy dependencies live in pyproject extras per phase (`llm`, `ingest`,
   `reminders`); import them lazily inside the module that needs them.
 - This machine has no NVIDIA GPU - keep everything CPU-friendly.
+
+## Bedrock (F0)
+
+- **Errors**: raise `HTTPException` for expected ones (404, 409); anything else
+  reaches `monitor.RequestMonitor`, which answers `{detail, error_id}` and logs
+  the trace under that id. Never catch and hide. In the app, show `String(e)`
+  (an `ApiError` is already a readable sentence), wrap a new independent card
+  or panel in `ErrorBoundary`, and leave uncaught failures to the toasts.
+- **Logs** (`DATA_DIR/logs/contextos.log`) never hold file contents, chat text
+  or keys. What the student said lives only in the event log (`events.py`), a
+  local table they can export and delete.
+- **Chat turns are traced**: a new tool call in `agent/chat.py` goes through
+  `_act`, so it is timed, recorded and stops on Stop. LLM calls inside a turn
+  are recorded by `llm/base.py` by themselves.
+- **Migrations** stay additive and run in one transaction (`db.init_db`); a new
+  index on a model is created on existing databases too.
+- **Big libraries**: page any list that grows with the library, never query per
+  row (batch with `IN` or `GROUP BY`), and check with
+  `scripts/make_big_fixture.py` + `scripts/bench.py` (target: p95 under 200 ms).
+- **Never point a script or a debug run at the real `~/.contextos`**: use
+  `scripts/e2e_server.py`, or `Settings(_env_file=None, data_dir=<temp>)`.
+  Starting the app runs migrations, backups and the folder watcher.
 
 ## How the organiser decides (Phase 02)
 
@@ -174,10 +204,12 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
 
 ## Voice (Phase 05b)
 
-- All in the browser (`frontend/src/lib/voice.ts`), no backend or downloads.
-  Speaking: `speechSynthesis`, chunked into ~180-char sentences (Chrome cuts
-  long utterances). Listening: `webkitSpeechRecognition` - works in Google
-  Chrome only and sends audio to Google; it is said so in Settings.
+- The default, "In this browser", needs no backend engine or download
+  (`frontend/src/lib/voice.ts`). Speaking: `speechSynthesis`, chunked into
+  ~180-char sentences (Chrome cuts long utterances), with the words from
+  `/voice/say-text` (F1's normaliser). Listening: `webkitSpeechRecognition` -
+  works in Google Chrome only and sends audio to Google; it is said so in
+  Settings.
 - The message box is a growing textarea (Enter sends, Shift+Enter = new
   line) that follows the newest words while dictating - a one-line input hid
   everything after the first sentence.
@@ -186,7 +218,9 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
   keeps the words heard (even unsettled ones) and restarts after
   `RESTART_DELAY_MS`. Speech only ever fills the message box - it is never
   sent automatically (the user asked for this explicitly).
-- Voice prefs live in localStorage (per-browser convenience, safe to lose).
+- The browser's own voice prefs (read aloud, which voice, speed, Chrome's
+  language) live in localStorage (per-browser convenience, safe to lose). The
+  chosen voice and ears are on the server (F1, below).
 - A running page keeps its old JS after a rebuild. `/api/health` reports a
   `build` id (hash of dist/index.html) and `UpdateBanner` offers a reload when
   it changes; index.html is served `no-cache`. When the user reports a bug you
@@ -195,7 +229,49 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
   avoids known male voices. The user can pick any voice in Settings.
 - The embedded browser pane has no voices and blocks the mic: verify voice
   logic by stubbing `speechSynthesis.speak`, not by listening.
-- Local, offline voice (Piper TTS / faster-whisper) is a possible upgrade.
+
+## Voice and ears (F1)
+
+- `backend/src/contextos/voice/` and `api/voice.py`; the design is in
+  docs/ARCHITECTURE.md section 12. A voice other than the browser's is made by
+  the server: `/voice/speak` streams 24 kHz PCM sentence by sentence and
+  `lib/audio.ts` plays it (Stop is instant). If it can't speak, the browser's
+  voice says the reply. Laptop or online ears listen over the WebSocket
+  `/voice/listen` (`lib/ears.ts`; Host and Origin must be local).
+- The choice lives on the server (`Setting` "voice", `voice/prefs.py`).
+  `PUT /voice/prefs` replaces the whole object: send `{...prefs, ...patch}`.
+- Choosing "On this laptop" (`modeChoice` in `lib/kuboVoice.ts`) picks Piper Alba
+  first, the student's choice by ear (17 Dec 2026), and a laptop Hindi voice for
+  Hinglish, Kokoro's Alpha first: Alba reads Hinglish poorly. Nothing in that
+  mode goes online. `VoiceService.warm` loads the Hinglish voice too.
+- **Models download only after consent**: the UI shows name, size, source and
+  licence, and the API refuses without `{"agree": true}`. Each file is pinned to
+  a revision and a hash in `voice/catalog.py`. Never download a model in tests
+  or demos. faster-whisper stays `local_files_only=True`.
+- Engines import lazily from the `voice` extra. Piper and espeak-ng (Kokoro's
+  phonemizer) are GPL-3.0: fine to install, but an installer that bundles them
+  must follow the GPL (F7). Piper's priyamvada is CC BY-NC-SA: personal use,
+  never shipped; pratham is not offered.
+- Recordings go up as raw WAV bodies; what the student typed goes in JSON -
+  never their words in a URL. Clips live in `DATA_DIR/voice/clips`; "Delete all
+  recordings" deletes them and everything heard in them. Online ears get a
+  recording only when chosen, or ticked for a bake-off (the lab says so).
+- Tests use `voice/fake.py` (a test voice and test ears) and
+  `httpx.MockTransport` for downloads and the online engines; Silero needs real
+  speech, so voice tests use the loudness VAD; tests leave the real engines out
+  even when the `voice` extra is installed. The e2e server adds the test voice and
+  ears next to the real ones (a model downloaded into its temporary folder works
+  there), and Playwright runs Chrome with its fake mic
+  (`--use-fake-device-for-media-stream`). Never the real mic.
+- Chatterbox (F1.6) is not built: it needs its own Python 3.11 process.
+- Measured on this laptop, an i5-10210U (docs/prd/F1-voice.md): Piper Alba starts
+  speaking 70-300 ms after the text, the only laptop voice under the 500 ms
+  target. Kokoro full keeps up with playback (0.6-0.8 s of work per second of
+  speech) but its first word takes 0.8-2.7 s. Kokoro small is nine times slower
+  than full (94% of its time in ONNX Runtime's slow `ConvInteger`), so Kubo
+  prefers full when both are downloaded (`tts.KOKORO`). Whisper base takes
+  0.9-1.25 s a command, whatever its length. Kubo's command words go first
+  in Whisper's prompt (`hints.vocabulary`): without "due" it hears "do".
 
 - Music requests go to Spotify when it is installed, videos (lecture,
   tutorial, trailer...) to YouTube. Moods become searches ("something nice" ->

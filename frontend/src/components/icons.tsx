@@ -137,3 +137,17 @@ export const ChevronDownIcon = ({ className }: P) => (
     <path d="m6 9 6 6 6-6" />
   </svg>
 )
+
+// -- F0: feedback on Kubo's replies ----------------------------------------------------
+
+export const ThumbUpIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M7 10v10H4.5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM7 10l4-6.5a1.8 1.8 0 0 1 3.2 1.4L13.4 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7" />
+  </svg>
+)
+
+export const ThumbDownIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M17 14V4h2.5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1zM17 14l-4 6.5a1.8 1.8 0 0 1-3.2-1.4l.8-4.1H5a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 6.2 4H17" />
+  </svg>
+)
