@@ -161,7 +161,14 @@ export function spokenText(m: Pick<ChatMessage, 'text' | 'tasks' | 'files'>): st
 
 let speakingId = 0
 
-type SpeakHandlers = { onStart?: () => void; onEnd?: () => void }
+/**
+ * How the words are being said: streamed by the server (a laptop or online voice,
+ * played by the page, so the browser's echo cancellation can take it out of the
+ * mic) or by the browser's own speech, which the page never hears.
+ */
+export type SpokenBy = 'stream' | 'browser'
+
+type SpeakHandlers = { onStart?: (by: SpokenBy) => void; onEnd?: () => void }
 
 /**
  * Say `text` in Kubo's voice: the one chosen in Settings, or the browser's own.
@@ -202,12 +209,12 @@ async function sayWith(
   fallBack: boolean,
 ): Promise<void> {
   const said = forSpeech(text)
-  if (!said) return
+  if (!said) return handlers.onEnd?.()
   if (voiceId !== 'browser') {
     try {
       const playback = await playStream(said, {
         voice: voiceId,
-        onStart: () => id === speakingId && handlers.onStart?.(),
+        onStart: () => id === speakingId && handlers.onStart?.('stream'),
       })
       if (id !== speakingId) return playback.stop()
       await playback.finished
@@ -226,7 +233,7 @@ async function sayWith(
 }
 
 async function speakInBrowser(id: number, text: string, settings: VoiceSettings, handlers: SpeakHandlers) {
-  if (!canSpeak()) return
+  if (!canSpeak()) return handlers.onEnd?.()
   // The same words a laptop voice would get: "BCS403" as "B C S four zero three", dates said in full.
   const said = await voiceApi.sayText(text).then(
     (r) => r.text,
@@ -235,8 +242,9 @@ async function speakInBrowser(id: number, text: string, settings: VoiceSettings,
   if (id !== speakingId) return
   const voice = pickVoice(await getVoices(), settings.voiceName)
   const parts = chunk(said)
-  if (!parts.length || id !== speakingId) return
-  handlers.onStart?.()
+  if (id !== speakingId) return
+  if (!parts.length) return handlers.onEnd?.()
+  handlers.onStart?.('browser')
   parts.forEach((part, i) => {
     const u = new SpeechSynthesisUtterance(part)
     if (voice) {

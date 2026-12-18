@@ -14,6 +14,7 @@ import {
   type ChatMessage,
 } from '../lib/api'
 import { dueIn, formatDue, typeLabel } from '../lib/labels'
+import { mergeLatest, onLive } from '../lib/live'
 import type { KuboState } from '../lib/pixelKubo'
 import { useDictation } from '../lib/useDictation'
 import { useVoiceSettings } from '../lib/useVoiceSettings'
@@ -147,6 +148,29 @@ export default function ChatPanel({
       (e) => setError(String(e)),
     )
   }, [])
+
+  // Something said to the orb (or typed in another window) joins this chat.
+  const busy = useRef(false)
+  useEffect(() => {
+    busy.current = sending
+  }, [sending])
+  useEffect(
+    () =>
+      onLive((m) => {
+        if (m.type !== 'chat') return
+        if (m.cleared) {
+          setMessages([])
+          setHasOlder(false)
+          return
+        }
+        if (busy.current) return // this panel's own message: it adds the reply itself
+        api.get<ChatMessage[]>(`/chat?limit=${PAGE}`).then(
+          (latest) => setMessages((now) => mergeLatest(now, latest)),
+          () => {},
+        )
+      }),
+    [],
+  )
 
   // New messages at the end: follow them. Older ones added at the top: stay put.
   useLayoutEffect(() => {
@@ -633,3 +657,4 @@ function Feedback({
     </div>
   )
 }
+

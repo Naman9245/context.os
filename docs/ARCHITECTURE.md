@@ -41,6 +41,7 @@ flowchart LR
   subgraph Laptop["Student's laptop"]
     UI["React app<br/>browser tab"]
     EXT["Kubo for Chrome<br/>MV3 extension"]
+    APP["Kubo desktop app<br/>Tauri 2: tray, talk key, orb"]
     subgraph Server["contextos serve: FastAPI on 127.0.0.1:8000"]
       API["/api routers"]
       ING["ingest<br/>scan, read, classify, plan, move"]
@@ -48,6 +49,7 @@ flowchart LR
       AG["agent<br/>Kubo: intents, tools, actions"]
       LLM["llm<br/>Gemini or Groq client"]
       BR["browser bridge"]
+      TALK["talk<br/>the orb's turns"]
     end
     DB[("SQLite<br/>~/.contextos/contextos.db")]
     WATCH["Watched folders<br/>~/Downloads"]
@@ -57,6 +59,9 @@ flowchart LR
   CLOUD["Gemini or Groq API<br/>optional"]
   UI -->|HTTP| API
   EXT -->|WebSocket| BR
+  APP -->|WebSockets: key, mic audio| TALK
+  APP -.->|starts, restarts| Server
+  TALK --> AG
   API --> ING
   API --> TSK
   API --> AG
@@ -88,12 +93,15 @@ flowchart LR
 | UI | React 19, React Router 7, Vite 8, TypeScript 6, Tailwind CSS 4; Gabarito, Figtree and JetBrains Mono fonts bundled through fontsource | single-page app styled by the design system in [DESIGN.md](DESIGN.md); Recharts 3 is installed for the Phase 04 charts |
 | Voice | the browser's `speechSynthesis` and `webkitSpeechRecognition` by default; with the `voice` extra, faster-whisper (ears), Kokoro and Piper (voices) and Silero VAD on the laptop; Groq, Gemini and Sarvam online | the voice lab picks the defaults; models download only with consent |
 | Chrome extension | Manifest V3 service worker (Chrome 116+) | reuses one tab per site, opens the first result |
+| Desktop app | Tauri 2 in Rust: WebView2 on Windows, WebKitGTK on Linux; the `windows` crate for the keyboard hook | the tray, the talk key in every app and the orb on top, in a few MB on top of the browser engine Windows already has |
 | Quality | pytest, ruff, vitest, oxlint, tsc, `node --test` | one command per part, all must pass |
 
 Versions installed and tested on 30 October 2026: Python 3.13.5, FastAPI 0.162.0,
 Uvicorn 0.54.0, SQLModel 0.0.48, SQLAlchemy 2.1.6, Pydantic 2.14.2, httpx 0.28.1,
 PyMuPDF 2.0, watchdog 6.0.0, plyer 2.1.0, React 19.3.0, Vite 8.3.1,
-TypeScript 6.0.3, Tailwind CSS 4.3.3, Recharts 3.10.1, Node 22.17.0.
+TypeScript 6.0.3, Tailwind CSS 4.3.3, Recharts 3.10.1, Node 22.17.0. The
+desktop app was built on 17 December 2026 with Rust 1.100.1, Tauri 2.13.1 and
+WebView2 159.
 
 The backend's heavier dependencies are opt-in extras in `backend/pyproject.toml`:
 
@@ -102,7 +110,7 @@ The backend's heavier dependencies are opt-in extras in `backend/pyproject.toml`
 | `llm` | httpx | Gemini or Groq |
 | `ingest` | pymupdf, pytesseract, python-docx, python-pptx, watchdog | reading files, OCR, folder watching |
 | `reminders` | plyer | desktop notifications on Windows |
-| `dev` | pytest, ruff, httpx | tests and lint |
+| `dev` | pytest, ruff, httpx, psutil | tests, lint, and the soak test's measurements |
 
 ## 5. Repository map
 
@@ -114,7 +122,9 @@ context.os/
 │   │   ├── make_demo_files.py   a folder of messy demo files to try it safely
 │   │   ├── e2e_server.py        serve the built app on fresh demo files (end-to-end tests, demos)
 │   │   ├── make_big_fixture.py  a 10,000-file library, to measure speed against
-│   │   └── bench.py             time every endpoint against it
+│   │   ├── bench.py             time every endpoint against it
+│   │   ├── talk_turns.py        hundreds of orb turns through a running server, from recorded audio
+│   │   └── soak.py              hours of turns, with memory and CPU written down (F2)
 │   ├── src/contextos/
 │   │   ├── main.py              app factory, startup, localhost guard, serves frontend/dist
 │   │   ├── cli.py               `contextos serve`, `contextos init-db`
@@ -131,24 +141,30 @@ context.os/
 │   │   ├── security.py          which hosts count as this laptop
 │   │   ├── frontend.py          where the built UI is, and its build id
 │   │   ├── browser.py           the bridge to the Chrome extension
-│   │   ├── api/                 routers: health, organize, subjects, files, tasks, chat, browser, events, diagnostics, voice
+│   │   ├── live.py              tells open pages that the chat or the voice changed
+│   │   ├── api/                 routers: health, organize, subjects, files, tasks, chat, browser, events, diagnostics, voice, talk, live
 │   │   ├── ingest/              scanner, extract, ocr, classify, planner, pipeline, mover, jobs, watcher
 │   │   ├── tasks/               deadlines, service, steps, reminders
-│   │   ├── agent/               chat, trace, intents, tools, actions, apps, music, kubo, notify
+│   │   ├── agent/               chat, exchange, trace, intents, tools, actions, apps, music, kubo, notify
 │   │   ├── llm/                 base (retries, fallback, JSON), gemini, groq, cache, ratelimit
 │   │   ├── voice/               normalise, tts, stt, vad, hints, catalog, downloads, service, prefs, lab, audio, fake
+│   │   ├── talk/                the orb's turns (F2): turns, prefs, privacy, harness
 │   │   └── progress/            empty: Phase 04 goes here
 │   └── tests/                   pytest suites and fixtures
 ├── frontend/
 │   ├── src/
 │   │   ├── App.tsx              routes
-│   │   ├── pages/               Home, Chat, Dashboard, Organize, Files, Tasks, Settings, Diagnostics, VoiceLab
-│   │   ├── components/          Layout, Sidebar, MessageBox, ChatPanel, ErrorBoundary, Toaster, EventLog, Kubo, ui, UpdateBanner, VoiceSettings, voice/ (the lab's parts), ...
-│   │   └── lib/                 api.ts (fetch wrapper and types), errors.ts, toast.ts, fileRows.ts, voice.ts, audio.ts, ears.ts, kuboVoice.ts, voiceApi.ts, pixelKubo.ts, prefs.ts, labels.ts, hooks
-│   ├── e2e/                     Playwright: the main flows (flows.spec.ts), voice (voice.spec.ts), perf/measure.mjs
+│   │   ├── pages/               Home, Chat, Dashboard, Organize, Files, Tasks, Settings, Diagnostics, VoiceLab, Orb, Quick
+│   │   ├── components/          Layout, Sidebar, MessageBox, ChatPanel, ErrorBoundary, Toaster, EventLog, Kubo, ui, UpdateBanner, VoiceSettings, TalkSettings, voice/ (the lab's parts), ...
+│   │   └── lib/                 api.ts (fetch wrapper and types), errors.ts, toast.ts, fileRows.ts, voice.ts, audio.ts, ears.ts, kuboVoice.ts, voiceApi.ts, pixelKubo.ts, prefs.ts, labels.ts, orb.ts, live.ts, shell.ts, hooks
+│   ├── e2e/                     Playwright: the main flows (flows.spec.ts), voice (voice.spec.ts), the orb (orb.spec.ts), perf/measure.mjs
 │   └── playwright.config.ts     four projects: light and dark, at 375 and 1440 px
 ├── browser-extension/           Kubo for Chrome: manifest.json, background.js, kubo.js, tests
-├── .github/workflows/ci.yml     every suite on Ubuntu and Windows
+├── desktop/                     Kubo's desktop app (F2)
+│   ├── src-tauri/               Rust: lib (tray, windows), server (supervisor), link, keys, win, other, orb, store
+│   ├── starting/                the "Kubo is starting" page shown until the server answers
+│   └── scripts/make_icons.mjs   draws the icons from the pixel Kubo
+├── .github/workflows/ci.yml     every suite on Ubuntu and Windows, the desktop app's too
 ├── docs/                        ARCHITECTURE.md (this file), PLAN.md, DESIGN.md, ASSISTANT.md, KUBO.md, prd/ (one PRD per phase)
 ├── CLAUDE.md                    working rules for contributors (AGENTS.md points to it)
 └── .env.example                 the common settings, documented
@@ -232,7 +248,7 @@ alone.
 | `ChatMessage` | the conversation with Kubo | `role` (`user` or `kubo`), `text`, `payload` (JSON: actions, task and file cards, suggestions, who answered, context, feedback) |
 | `Event` | the event log: one chat turn and how it went | `at`, `source` (`typed`, `voice`, `orb`), `text`, `route` (`rules` or `ai`), `intent`, `actions`, `outcome` (`ok`, `failed`, `unclear`, `stopped`, `error`), `total_ms`, `stages` (JSON: each stage's time, the AI's attempts), `ai_requests`, `reply_id`, `feedback`, `correction`, `error_id` |
 | `ErrorRecord` | the latest unexpected errors, for Diagnostics (200 kept) | `at`, `error_id`, `source` (`server` or `app`), `where`, `kind`, `message` (keys and the home folder removed) |
-| `Setting` | key/value pairs | defined, not used yet |
+| `Setting` | key/value pairs | `voice` (the chosen voice and ears) and `talk` (the talk key and how Kubo answers) |
 
 Enums: `DocType` is `notes`, `slides`, `assignment`, `question_paper`, `lab`,
 `syllabus`, `notice`, `other`. `DocStatus` is `new`, `planned`, `organized`,
@@ -499,8 +515,10 @@ browser's voice says the reply instead.
 **Listening.** With Chrome's recogniser (the default) the mic uses
 `webkitSpeechRecognition`: Google Chrome only, and the audio goes to Google
 (Settings says so). With laptop or online ears, `lib/ears.ts` records 16 kHz
-PCM with an AudioWorklet (`lib/audio.ts` `openMic`) and streams it over the
-WebSocket `/voice/listen`; the server notices where each utterance ends
+PCM with an AudioWorklet (`lib/audio.ts` `openMic`: one audio context and its
+worklet nodes serve every recording, since WebView2 never frees a context that
+has had one) and streams it over the WebSocket `/voice/listen`; the server
+notices where each utterance ends
 (`voice/vad.py`: Silero VAD from faster-whisper's ONNX file, or loudness when
 the engines are not installed), turns it into text with the student's
 vocabulary as hints (`voice/hints.py`: subjects, codes, aliases, apps, command
@@ -532,7 +550,133 @@ in the background and shows the table the defaults are picked from, with
 "Copy as Markdown" for ASSISTANT.md. "Delete all recordings" removes the clips
 and everything heard in them.
 
-## 13. Frontend
+## 13. Talk from anywhere (F2)
+
+Kubo's desktop app (`desktop/`, Tauri 2) runs from login, in the tray. In any
+app, hold the talk key, talk and let go: a small orb with the pixel Kubo shows
+each state, on top of everything, without taking the focus, while the server
+hears, does and answers aloud. The default key is Space held for 2 seconds (the
+student's choice, 17 December 2026); a shorter press still types a space.
+
+```mermaid
+sequenceDiagram
+  participant K as Space, in any app
+  participant A as Desktop app (Rust)
+  participant T as TurnManager (server)
+  participant O as Orb page (WebView2)
+  K->>A: held 0.5 s
+  A->>T: key arming
+  T-->>A: state: show the orb (a ring fills)
+  K->>A: held 1.7 s
+  A->>T: key prepare
+  T->>O: mic open
+  K->>A: held 2 s
+  A->>T: key start
+  T->>O: state listening
+  O->>T: 16 kHz PCM in 20 ms pieces
+  K->>A: let go
+  A->>T: key end
+  Note over T: the ears, then the chat: rules first, then the AI, then the action
+  T->>O: speak: the reply
+  O->>T: voice start, voice end
+  T-->>A: state idle: hide the orb
+```
+
+**The parts.**
+
+| Part | Where | Does |
+|---|---|---|
+| The app | `desktop/src-tauri/src/lib.rs` | the tray (Open Kubo, Microphone on, Pause Kubo, Settings, Start with Windows, Quit Kubo), one copy only, start with Windows (per user, no admin rights; switched on at the first start of a release build), the three windows, the server's link |
+| The supervisor | `server.rs` | uses a server already on port 8000, else starts `backend/.venv`'s `pythonw -m contextos.cli serve` with no console window; checks `/api/health`; starts it again at once when it dies, then waits 1, 2, 5, 10, 30 s between tries; stops the server it started on Quit |
+| The link | `link.rs` | the WebSocket `/api/talk/shell`, reconnecting (250 ms to 5 s) |
+| The key | `keys.rs` | a pure state machine: which presses are Kubo's and which belong to the app (unit tested) |
+| Windows | `win.rs` | the low-level keyboard hook on its own thread (a mouse hook only while a press is pending), replaying held keys with `SendInput`, the quick-type hotkey, the check that another app hasn't taken the key, the full-screen check, sleep, resume, lock and unlock, showing the orb without activating it, the mic permission |
+| Linux | `other.rs` | Ctrl+Alt+Space through Tauri's global-shortcut plugin (press and release) |
+| The orb's place | `orb.rs`, `store.rs` | bottom right of the work area, so never over the taskbar; where the student left it (`kubo.json` in the app's config folder), kept on screen |
+| The orb | `/orb`: `pages/Orb.tsx`, `lib/orb.ts` | the WebSocket `/api/talk/orb`: opens the mic when told and streams it, shows the state with `PixelKubo`, the words as they come, the reply and one compact card; plays Kubo's voice; clicking opens the chat, Esc cancels. Idle, it is hidden and its animations pause |
+| Quick type | `/quick`: `pages/Quick.tsx` | Ctrl+Alt+K by default: a one-line box in the middle of the screen; Enter sends (`POST /api/talk/type`), Esc closes; the answer shows in the orb |
+| The turns | `backend/src/contextos/talk/turns.py` | `TurnManager`, the one copy of what the orb shows: idle, arming, listening, thinking, speaking, done, failed or needs you |
+| Settings | `talk/prefs.py`, `components/TalkSettings.tsx` | the key and its hold, hold or tap, talking over Kubo, speak every answer or short ones, the chime, the quick-type key; stored on the server (the `Setting` "talk") and sent to the app when they change |
+| One conversation | `agent/exchange.py`, `live.py` | the chat page and the orb run each exchange through the same code, so they share the history and `Reply.context`; the WebSocket `/api/live` tells open pages the chat or the voice changed |
+
+**Why the mic and the voice live in the orb's page.** The browser engine
+gives echo cancellation and noise suppression (so talking over Kubo hears the
+student, not Kubo's own voice), follows Windows' default microphone when a
+headset connects, and runs the same audio code as the app (`lib/audio.ts`).
+In Python the server would need PortAudio, and in Rust the app its own capture
+and echo cancellation. WebView2 grants the mic to one origin only, the server's
+`http://127.0.0.1:8000`.
+
+**The key.** The hook takes Space when it goes down and decides later:
+
+- let go within 2 s: the space is typed then, as the key comes up;
+- another key while Space is down (fast typing, a shortcut): Space goes
+  through first, then that key, in order;
+- a mouse click while Space is down: both go through at once, so Figma's
+  hold-Space-to-pan works;
+- Space with Ctrl, Alt, Shift or Win: left alone;
+- after 0.5 s the orb shows a filling ring ("Keep holding"); at 1.7 s the mic
+  opens early (prepare), at 2 s Kubo listens (start); letting go sends.
+
+In a full-screen game or video, or while presenting
+(`SHQueryUserNotificationState`), Space is left to that app; another talk key
+still works there. Paused, or with no server, the key is left alone. While Kubo
+listens, thinks or speaks, a 300 ms hold of the key interrupts it and starts a
+new turn, and Esc stops it. Another key can be chosen in Settings: Right Ctrl,
+Right Alt, Right Shift, Caps Lock, Scroll Lock, Pause, Insert or F1 to F24, with
+its own hold; modifier keys are only watched, never held back. Settings warns
+when another app has registered the key or the quick-type shortcut.
+
+**Trust.** The mic opens only when the server says so (prepare and start),
+stays open only while the key is held or a turn is live, and closes when the
+turn ends; the orb shows a mic dot whenever it is open, and "Microphone on" off
+in the tray shows a crossed-out mic and refuses to open it. Windows' microphone
+privacy switches are read at start and before each turn (`talk/privacy.py`);
+when one blocks desktop apps, the orb explains the fix with a button for
+Windows' microphone settings (`ms-settings:privacy-microphone`, the only
+address outside the app that the desktop app opens). No audio is kept. The event
+log holds the turn's words and stages; the log file never holds the words.
+
+**Real life.** Sleep forgets a held key and ends the turn; resume and unlock
+put the hooks back. A microphone unplugged mid-turn ends the turn with a
+reason, and the next turn uses Windows' default device. Without internet, rules
+commands still work and the AI says honestly that it is offline. If the server
+stops mid-turn, the orb says "Kubo's server stopped. It's starting again: try in
+a moment."; the supervisor starts it again, and the app and the orb reconnect
+(373 ms after it answered again, measured).
+
+**Speaking and interrupting.** Every answer is said in full (the student's
+choice; "short ones" in Settings shows a long answer instead), and its cards
+still show in the orb. Talking over Kubo (three 32 ms frames of sure speech,
+after its first 400 ms, while its own echo settles) or holding the key stops
+its voice, and the new turn begins. Each orb turn's event in the event log
+carries its stages: `key` (the hold reached, until "listening" is on screen),
+`phrase`, `release`, `listen`, `ears`, the chat's own (`rules`, `act`, `ai`),
+`voice` and `barge_in`.
+
+**Building the app.** A one-time setup on Windows: Rust through rustup (the
+MSVC toolchain) and Visual Studio 2022 Build Tools with "Desktop development
+with C++" (MSVC and the Windows SDK); WebView2 comes with Windows 11. On Linux:
+`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`,
+`libxdo-dev` and `libssl-dev`. Then, from `desktop/src-tauri`, `cargo build`
+(a debug build, never set to start with Windows) or `cargo build --release`
+(`target/release/kubo.exe`). The app shows the server's pages, so the frontend
+must be built and the backend's `.venv` must exist. The icons are drawn from
+the pixel Kubo by `node desktop/scripts/make_icons.mjs`. Three variables are
+for development: `KUBO_ATTACH=1` uses a running server and never starts one,
+`KUBO_BACKEND` points at another backend folder, and `KUBO_TEST_MEDIA=1` gives
+the windows a fake microphone and no sound (`scripts/soak.py --shell`).
+
+**Linux.** On X11 the talk shortcut is Ctrl+Alt+Space: Kubo listens while it
+is held, with no 2 s wait, since a shortcut types nothing (the shortcut library
+reports press and release, but cannot hold back a single key the way the
+Windows hook does). Quick type works as on Windows. Wayland
+keeps keys from other apps: the shortcut reaches Kubo only while an X11 app is
+in front, and native Wayland apps never pass it on. There, the tray, the app
+and its mic button still work. The Linux code is built and linted in CI but has
+not been tried on a Linux desktop yet.
+
+## 14. Frontend
 
 | Route | Page | What it does |
 |---|---|---|
@@ -543,8 +687,10 @@ and everything heard in them.
 | `/files` | Files | the organised library by semester; open a file; `?subject=` filters it (the sidebar's subjects link here). Paged and searched on the server, 60 at a time; only the rows on screen are drawn (`@tanstack/react-virtual`, rows built by `lib/fileRows.ts`) |
 | `/tasks` | Assignments | Kubo's questions, assignments soonest first, to-do lists |
 | `/progress` | placeholder | "Phase 4" |
-| `/settings` | Settings | your name, subjects, setup status, Kubo's voice and ears (where they run, tests, pronunciations), the extension (with a warning when the port is not 8000), a test notification, the event log (see, export, delete), a link to Diagnostics |
+| `/settings` | Settings | your name, subjects, setup status, Kubo's voice and ears (where they run, tests, pronunciations), talking from anywhere (the key and its hold, hold or tap, speaking, the quick-type key, the desktop app's state, Windows' mic access), the extension (with a warning when the port is not 8000), a test notification, the event log (see, export, delete), a link to Diagnostics |
 | `/settings/voice-lab` | Voice lab | download voices and ears (with consent), record your commands, compare and rate voices, run the bake-off, the results table and the suggested defaults |
+| `/orb` | the orb | drawn in the desktop app's always-on-top window, outside the sidebar layout (section 13) |
+| `/quick` | quick type | the desktop app's one-line command box |
 | `/settings/diagnostics` | Diagnostics | version and build, the AI's state per model and "Check the AI", the database's check, size and backups, request speed and the slowest today, the latest errors, and "Copy report" |
 
 The look (colour tokens, fonts, shapes, the shared components, the pixel Kubo)
@@ -580,7 +726,7 @@ Nothing fails silently or blanks the screen:
   button, an exception in a click handler) and shows it as a toast
   (`Toaster`), with an id when it was unexpected.
 
-## 14. HTTP API
+## 15. HTTP API
 
 All routes are under `/api`.
 
@@ -623,11 +769,17 @@ All routes are under `/api`.
 | `GET /voice/lab` | the lab: clips, suggestions, lines, ratings, the results table, the bake-off's progress |
 | `POST /voice/lab/clips`, `PATCH /voice/lab/clips/{id}`, `GET /voice/lab/clips/{id}/audio`, `DELETE /voice/lab/clips/{id}`, `DELETE /voice/lab/clips` | record (a raw WAV body), label, play, delete one, delete all |
 | `POST /voice/lab/ratings`, `POST /voice/lab/run`, `POST /voice/lab/run/stop`, `GET /voice/lab/report` | rate a voice, run and stop the bake-off, the results as Markdown |
+| `GET /talk`, `PUT /talk/prefs` | the talk settings, the keys on offer, the app's and the orb's state, Windows' mic access and whether the ears can listen; save the settings (the app gets them at once) |
+| `POST /talk/type` | quick type: a typed command, answered in the orb |
+| `POST /talk/shell` | ask the desktop app to start with Windows or not, or to put the orb back in its corner |
+| `WS /talk/shell` | the desktop app: the key's phases, Esc, mic on or off, pause, sleep and resume; back come the talk settings and what the orb should show |
+| `WS /talk/orb` | the orb's page: the mic's audio, its mic and voice events, when "listening" is on screen; back come the state, mic open or closed, and what to say |
+| `WS /live` | open pages hear that the chat or the voice changed |
 
-That is 56 HTTP endpoints and two WebSockets. Interactive docs are at
+That is 60 HTTP endpoints and five WebSockets. Interactive docs are at
 `http://127.0.0.1:8000/docs` while the server runs.
 
-## 15. The AI layer
+## 16. The AI layer
 
 `llm/base.py` gives both providers the same behaviour around one HTTP call:
 
@@ -665,19 +817,27 @@ That is 56 HTTP endpoints and two WebSockets. Interactive docs are at
 | Chat | rules did not handle the message, or it was vague | see section 10 | Kubo lists what it can do |
 | Music names | a play request naming an artist or song | the request only | the request as typed |
 
-## 16. Security and privacy
+## 17. Security and privacy
 
 - **Localhost only.** Every HTTP request must have a Host of `127.0.0.1`,
   `localhost` or `::1`, which blocks DNS rebinding, and any Origin must be
   local too, which stops other websites' pages from posting to the API. The
-  WebSocket checks the Host and requires the extension's exact Origin. The
-  server binds to `127.0.0.1` by default.
+  extension's WebSocket checks the Host and requires its exact Origin; the
+  talk and live WebSockets accept a local Host and, when there is one, a local
+  Origin only (`security.local_socket`). The server binds to `127.0.0.1` by
+  default.
 - **API keys** are read from the environment or `.env` only, never written to
   the database, and error messages never echo a request.
 - **Files** are only moved, never overwritten or deleted, and only into the
   library. Opening a file is allowed inside the library and watched folders
   only.
 - **No shell.** The chat can only reach the allowlisted actions.
+- **The desktop app** opens only the app's own pages and Windows' microphone
+  settings, gives the mic only to the server's origin, never takes the focus and
+  never types into another app (a held key it gave back is replayed with
+  `SendInput`, marked as its own so the hook lets it pass). The mic is open
+  only while the talk key is held or a turn is live, the orb shows it, and no
+  audio is kept (section 13).
 - **Logs** stay on the laptop and never hold file contents, chat text or keys:
   reminders are logged as a count, music checks without the query. The event
   log holds what the student said, so it is a table in the laptop's database,
@@ -693,12 +853,12 @@ That is 56 HTTP endpoints and two WebSockets. Interactive docs are at
 | Document text | the first 6,000 characters are read; 500 are stored | up to `LLM_SNIPPET_CHARS` (1,500) per file, only when the AI is asked and set up |
 | Chat | all of it, in SQLite | the AI fallback's context (section 10), only when set up |
 | Event log, errors, logs | always | never |
-| Voice | replies are spoken by the browser, or the laptop's own voice; laptop ears hear you on the laptop; the voice lab's recordings | Chrome's recogniser sends the mic's audio to Google; an online voice or ears (only when chosen) gets what Kubo says or hears; the lab sends recordings only to the online ears ticked for a bake-off |
+| Voice | replies are spoken by the browser, or the laptop's own voice; laptop ears hear you on the laptop; the voice lab's recordings; the orb's audio, heard and then dropped | Chrome's recogniser sends the mic's audio to Google; an online voice or ears (only when chosen) gets what Kubo says or hears; the lab sends recordings only to the online ears ticked for a bake-off |
 | API keys | `.env` | sent only to their own provider |
 
 With `LLM_PROVIDER=none` and the mic off, nothing leaves the laptop.
 
-## 17. Configuration
+## 18. Configuration
 
 Every setting has a default; `.env.example` documents the common ones.
 
@@ -731,24 +891,30 @@ Every setting has a default; `.env.example` documents the common ones.
 | `EVENT_LOG_MAX_ROWS` | `50000` | rows the event log keeps at most |
 | `BACKUP_KEEP` | `7` | daily database backups kept in `DATA_DIR/backups` |
 | `TESSERACT_CMD` | empty | `tesseract.exe` when it is neither on PATH nor in Program Files |
-| `HOST`, `PORT` | `127.0.0.1`, `8000` | where the server listens; the extension only knows 8000 |
+| `HOST`, `PORT` | `127.0.0.1`, `8000` | where the server listens; the extension and the desktop app only know 8000 |
 
-## 18. Testing and quality
+The talk settings (the key, its hold, speaking) are chosen in Settings and kept
+in the database. The desktop app reads `KUBO_ATTACH`, `KUBO_BACKEND` and
+`KUBO_TEST_MEDIA`, for development only (section 13).
+
+## 19. Testing and quality
 
 | Part | Command (from the part's folder) | Tests |
 |---|---|---|
-| Backend | `python -m pytest -q` | 469 (one skips when Tesseract is not installed); the voice suites use the test voice and ears, never a model or the mic, even with the `voice` extra installed |
+| Backend | `python -m pytest -q` | 499 (one skips when Tesseract is not installed); the voice and talk suites use the test voice and ears, never a model, the mic or a key, even with the `voice` extra installed; `test_talk.py` runs 500 orb turns from recorded audio |
 | Backend lint | `ruff check src tests scripts` | |
-| Frontend | `npm test` (vitest) | 67, for the pure helpers: voice, listening (Chrome's and Kubo's ears), audio (PCM and WAV), the voice a mode picks, dates, the pixel Kubo's frames, the greeting, API errors, the Files rows |
+| Frontend | `npm test` (vitest) | 78, for the pure helpers: voice, listening (Chrome's and Kubo's ears), audio (PCM and WAV, one recording context for the page's life), the voice a mode picks, dates, the pixel Kubo's frames, the greeting, API errors, the Files rows, the orb's states |
 | Frontend types and build | `npm run build` (tsc, then Vite) | |
 | Frontend lint | `npm run lint` (oxlint) | no warnings |
 | Extension | `node --test browser-extension/*.test.mjs` (from the repo root) | 13 |
-| End to end | `npm run build && npm run e2e` (Playwright, the installed Chrome, with Chrome's fake mic) | 10 flows × light and dark × 375 and 1440 px = 40 |
+| Desktop app | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (from `desktop/src-tauri`) | 32 on Windows: the key's state machine, the orb's place, the settings file, the server's messages, the supervisor |
+| End to end | `npm run build && npm run e2e` (Playwright, the installed Chrome, with Chrome's fake mic) | 12 flows × light and dark × 375 and 1440 px = 48; the orb's two hold the key over a pretend desktop app's socket |
 | Speed | `scripts/make_big_fixture.py DIR`, then `scripts/bench.py DIR` and `node e2e/perf/measure.mjs URL` | F0's quality bar |
+| Talking | `scripts/talk_turns.py --turns 500` against `scripts/e2e_server.py 8765`; `scripts/soak.py --hours 8` (`--shell` adds the desktop app; a shorter run is also judged by where its memory is heading; it keeps Windows awake while it runs; it waits out a turn started on the laptop itself and lists it) | F2's quality bar |
 
-- **CI** (`.github/workflows/ci.yml`) runs the backend, frontend and extension
-  suites on Ubuntu and Windows for every push and pull request, and the
-  end-to-end tests on Ubuntu (both systems nightly).
+- **CI** (`.github/workflows/ci.yml`) runs the backend, frontend, extension
+  and desktop app suites on Ubuntu and Windows for every push and pull request,
+  and the end-to-end tests on Ubuntu (both systems nightly).
 - **End-to-end tests** start one server per project on fresh demo files with
   the AI off (`scripts/e2e_server.py`, which adds the demo's four subjects and
   the test voice and ears next to the real ones), and fail on any console error,
@@ -763,15 +929,19 @@ Every setting has a default; `.env.example` documents the common ones.
 - Nothing real is ever launched: tests replace `_spawn` and
   `_open_with_system`, pretend to be systemd, or use a pretend Windows registry.
 - The whole suite passes on Linux and on Windows.
+- Nothing presses a real key or opens the real mic: the talk tests and scripts
+  play a pretend shell and orb (`talk/harness.py`), the browser tests use
+  Chrome's fake mic, and the desktop app's soak gives WebView2 a fake mic and no
+  sound (`KUBO_TEST_MEDIA=1`).
 
-## 19. Known limitations
+## 20. Known limitations
 
 These are true of the code today; [PLAN.md](PLAN.md) schedules the fixes.
 
 - The extension only connects to port 8000 (`background.js` and the manifest's
   host permissions); Settings and the log warn when `PORT` is another.
-- `StudySession`, `Setting` and the `session` activity kind exist but nothing
-  uses them yet.
+- `StudySession` and the `session` activity kind exist but nothing uses them
+  yet.
 - `frontend.FRONTEND_DIST` is found relative to the source tree, which a
   packaged app will not have.
 - The API trusts any program on the laptop: there is no login, by design, for
@@ -780,3 +950,11 @@ These are true of the code today; [PLAN.md](PLAN.md) schedules the fixes.
   still finishes (and is cached) before the turn ends.
 - A server-side request the app has given up on (a search overtaken by the
   next keystroke) still runs to the end.
+- The desktop app only knows port 8000, and finds the backend by walking up
+  from its own program to `backend/.venv`: an installer must change both (F7).
+- The talk key doesn't reach Kubo while a window run as administrator is in
+  front (Windows keeps lower programs' hooks out of it); the tray still works.
+- On Linux the talk key is a shortcut held while talking, not Space alone, and
+  on Wayland it works only while an X11 app is in front (section 13).
+- Kubo has no spoken reminders yet, so F2.11's quiet hours only keep Space out
+  of full-screen apps for now.

@@ -44,7 +44,8 @@ PRDs and the older plans disagree about order, the PRDs win.
 | Kubo v2 look | done - Khushi renamed Kubo; the Robot UI: sidebar and phone drawer, chat-first Home, pixel Kubo on the message box, Kubo's colours in light and dark (docs/DESIGN.md). The 3D Kubo is planned in docs/KUBO.md |
 | F0 Bedrock | built 1 Dec 2026 on branch f0-bedrock - error ids and boundaries, the log file, request timing, the event log with feedback, Stop, safe migrations and daily backups, paged Files, Diagnostics, CI, Playwright; quality bar met on the 10,000-file fixture (docs/prd/F0-bedrock.md). CI runs on the first push |
 | F1 Voice and ears | built 16 Dec 2026 on branch f0-bedrock - the voice lab, laptop and online voices and ears behind one voice service, downloads with consent, the speech normaliser. The laptop voice is chosen by ear (Piper Alba, Kokoro Alpha for Hinglish, 17 Dec); the ears wait for the student's recordings in the lab (docs/prd/F1-voice.md) |
-| F2-F7 Foundation: talk from anywhere, conversation, agent brain, learning loop, hands, ship it | next, F2 first - one PRD per phase in docs/prd |
+| F2 Talk from anywhere | built 17 Dec 2026 on branch f2-anywhere - Kubo's desktop app (Tauri 2: tray, start with Windows, one copy, a supervisor that restarts the server), hold Space 2 s in any app to talk (a shorter press still types a space), the always-on-top orb, barge-in, quick type, one conversation with the app; 500 turns and the 8-hour soak pass. The orb waits for the laptop voice and ears to be downloaded, and for the student's try in real apps (docs/prd/F2-anywhere.md) |
+| F3-F7 Foundation: conversation, agent brain, learning loop, hands, ship it | next, F3 first - one PRD per phase in docs/prd |
 | 06-08 Notes search and RAG, exam mode, more inboxes | planned after the foundation - see docs/PLAN.md (04b is folded into F0 and F2, 09 into F7) |
 | V0-V9 Hands-free assistant: Hinglish voice, Chrome and PDF control, desktop app, media sorting, WhatsApp | regrouped into F1 to F6 - design in docs/ASSISTANT.md |
 
@@ -71,6 +72,16 @@ node e2e/perf/measure.mjs http://127.0.0.1:8790   # Files speed on a server runn
 
 # browser extension (from the repo root)
 node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try it in Chrome
+
+# Kubo's desktop app (from desktop/src-tauri; one-time setup in docs/ARCHITECTURE.md section 13)
+cargo test && cargo clippy --all-targets -- -D warnings
+cargo build --release                        # target/release/kubo.exe: starts backend/.venv's server itself
+KUBO_ATTACH=1 cargo run                      # a debug run next to a server already on :8000
+node desktop/scripts/make_icons.mjs          # (repo root) the icons, drawn from the pixel Kubo
+
+# talking from anywhere (from backend/), against scripts/e2e_server.py 8765
+.venv/bin/python scripts/talk_turns.py --turns 500
+.venv/bin/python scripts/soak.py --hours 8   # --shell soaks the desktop app too: on :8000, overnight
 ```
 
 ## Rules
@@ -278,6 +289,55 @@ node --test browser-extension/*.test.mjs     # tab logic; Load unpacked to try i
   "chill vibes"). Service names are matched with typo tolerance
   (`intents.fuzzy_service`: "spotigfy" -> spotify). Corrections ("not on
   youtube, I want spotify") repeat the last play/search via `Reply.redo` - no LLM.
+
+## Talk from anywhere (F2)
+
+- The design is in docs/ARCHITECTURE.md section 13. `desktop/src-tauri` is a
+  thin Rust shell: the tray, the talk key, the windows and the supervisor.
+  Turns, ears, chat and voice stay in the server (`talk/turns.py`, one
+  `TurnManager`) and the orb's page (`/orb`, `lib/orb.ts`). The app's windows
+  are pages of the server, and it only knows port 8000.
+- The key is the student's choice: **hold Space for 2 s** (17 Dec 2026),
+  changeable in Settings (`talk/prefs.py`). A press Kubo isn't sure about is
+  given back, never lost: a short Space is typed on release, a key pressed
+  during it goes after it, a click makes both go through at once (Figma's
+  pan), and Space with a modifier is never touched. In a full-screen game or
+  video Space belongs to the app.
+- `keys.rs` is a pure state machine with unit tests; Windows calls stay in
+  `win.rs`. The hook callback never blocks, and replays happen inside it, so
+  order holds. The orb is shown without activating it: Kubo never takes the
+  focus and never types into the student's app.
+- The mic opens only on the server's "mic open" (the key's prepare and start)
+  and closes when the turn ends; WebView2 grants it to the server's origin
+  only. Tests and scripts never open the real mic or press real keys: the
+  harness (`talk/harness.py`, `scripts/talk_turns.py`) plays a pretend shell
+  and orb, and `KUBO_TEST_MEDIA=1` gives the app a fake mic and no sound.
+- The orb that connected last gets the audio (`TurnManager.orb`): a script
+  connects its pretend orb after any real one.
+- In the orb, letting go of the key sends what was heard (push-to-talk). The
+  app's mic button still only fills the message box.
+- Each orb turn's event carries the stages `key` (the hold reached, until
+  "listening" is on screen: under 200 ms, asserted in e2e/orb.spec.ts),
+  `phrase`, `release`, `listen`, `ears`, the chat's own, `voice` and
+  `barge_in`. Every answer is spoken in full (the student's choice), with
+  its cards in the orb.
+- Debug builds never register start-with-Windows; release builds switch it on
+  at the first start. `KUBO_ATTACH=1` never starts a server, so a debug run
+  can sit next to `scripts/e2e_server.py 8000`. Never run the app against the
+  real `~/.contextos` for a test.
+- The orb's page stays open for days and records every turn: whatever a turn
+  opens must be let go when it ends. WebView2 never frees an audio context that
+  has had a worklet node, even closed, so recording keeps one context and reuses
+  its nodes (`lib/audio.ts`); a context per turn leaked 0.35 MB a turn.
+  `scripts/soak.py --shell` is how such a climb shows up. The app's real key
+  stays live during it, so the soak waits out a turn started on the laptop and
+  lists it instead of counting it.
+- Measured on this laptop, with the test voice and ears: key to listening 3 ms
+  over the socket; Kubo's voice stops 99 ms after the student talks over it
+  (target 150); 500 turns in a row without a failure; 8 hours of turns (960)
+  with memory flat, the server +3 MB and the app +12 MB; idle CPU 0.38% for the
+  app and its WebView2, 0.06% for the server. With the laptop voice and ears
+  warm, the two take 1.41 GB of RAM (server 879 MB, app 528 MB) and 0.48% CPU.
 
 ## Design
 

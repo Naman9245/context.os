@@ -6,7 +6,9 @@ import Dashboard from './pages/Dashboard'
 import Diagnostics from './pages/Diagnostics'
 import Files from './pages/Files'
 import Home from './pages/Home'
+import Orb from './pages/Orb'
 import Organize from './pages/Organize'
+import Quick from './pages/Quick'
 import Settings from './pages/Settings'
 import Tasks from './pages/Tasks'
 import VoiceLab from './pages/VoiceLab'
@@ -26,6 +28,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* The desktop app's own windows (F2): no sidebar, a see-through background. */}
+        <Route path="orb" element={<Orb />} />
+        <Route path="quick" element={<Quick />} />
         <Route element={<Layout />}>
           {/* Home is chat-first, like the Claude app; the Dashboard is one page among the others. */}
           <Route index element={<Home />} />

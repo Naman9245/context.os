@@ -125,6 +125,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.watcher.stop()
     for job in background:
         job.stop()
+    from contextos.talk.turns import set_manager
+
+    set_manager(None)  # the orb's turns belong to this event loop
     log.info("ContextOS stopped")
     logs.close()
 

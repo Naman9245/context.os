@@ -172,6 +172,15 @@ def test_old_and_surplus_events_are_trimmed(session):
         "5 days ago", "1 days ago", "0 days ago"]
 
 
+def test_the_saved_event_can_still_be_read_after_a_trim(engine, monkeypatch):
+    """The chat and the orb read the saved event's id; the trim (every 200th event)
+    commits again, which left it unreadable and failed that turn."""
+    monkeypatch.setattr(events, "PRUNE_EVERY", 1)
+    for n in range(3):
+        event = events.record(trace.Turn(), text=f"turn {n}", source="orb")
+        assert event is not None and event.id == n + 1 and event.text == f"turn {n}"
+
+
 def test_history_pages_back(client):
     for text in ("hello", "thanks", "what time is it"):
         send(client, text)

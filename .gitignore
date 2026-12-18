@@ -5,6 +5,10 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
+# Rust (desktop/: Kubo's desktop shell). gen/ is made by each build.
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+
 # Node
 node_modules/
 frontend/dist/

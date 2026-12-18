@@ -9,8 +9,10 @@ from contextos.api import (
     events,
     files,
     health,
+    live,
     organize,
     subjects,
+    talk,
     tasks,
     voice,
 )
@@ -26,3 +28,5 @@ router.include_router(browser.router)
 router.include_router(events.router)
 router.include_router(diagnostics.router)
 router.include_router(voice.router)
+router.include_router(talk.router)
+router.include_router(live.router)
