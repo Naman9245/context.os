@@ -11,7 +11,7 @@ look. Where they disagree about order, these PRDs win.
 |---|---|---|
 | F0 | [Bedrock](F0-bedrock.md) | an app that does not crash or lag, and tests that prove it (built 1 December 2026; CI runs on the first push) |
 | F1 | [Voice and ears](F1-voice.md) | a voice that sounds like a person, and ears that understand Hinglish |
-| F2 | [Talk from anywhere](F2-anywhere.md) | press a key in any app and talk; no window needed |
+| F2 | [Talk from anywhere](F2-anywhere.md) | press a key in any app and talk; no window needed (built 17 December 2026 on branch f2-anywhere) |
 | F3 | [Conversation](F3-conversation.md) | talking to Kubo feels natural: short, warm, in your language |
 | F4 | [The agent brain](F4-agent.md) | Kubo plans and does multi-step work, checks it, and asks before risky steps |
 | F5 | [Learning loop](F5-learning.md) | Kubo gets better from use; "Hey Kubo"; instant commands without the internet |
@@ -146,10 +146,12 @@ phases; each has a recommendation.
    other as a setting.*
 3. **The key** (F2): plain Space cannot call Kubo from every app, because it
    types spaces. Hold Right Ctrl and talk (like a walkie-talkie), or another
-   key? *Recommended: hold Right Ctrl, changeable in Settings.*
+   key? *Decided 17 December 2026: hold Space for 2 seconds, changeable in
+   Settings. A shorter press still types its space, and Space with another key
+   or a click goes straight through, so typing and shortcuts are unchanged.*
 4. **The desktop shell** (F2): Tauri 2 (small, uses Windows' own browser engine,
-   needs the Rust toolchain to build) or a Python-only shell? *Recommended:
-   Tauri 2.*
+   needs the Rust toolchain to build) or a Python-only shell? *Decided 17
+   December 2026: Tauri 2.*
 5. **Your recordings** (F1, F5): may Kubo record about 40 of your commands,
    kept on this laptop, to test and later train on? *Needed for F1's
    measurements.*

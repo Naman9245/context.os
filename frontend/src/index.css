@@ -173,6 +173,12 @@ body {
 .kubo-pixel[data-state='sleepy'] .frame-b {
   animation: kubo-half-b 1.6s step-end infinite;
 }
+.kubo-pixel[data-state='speaking'] .frame-a {
+  animation: kubo-half-a 0.4s step-end infinite;
+}
+.kubo-pixel[data-state='speaking'] .frame-b {
+  animation: kubo-half-b 0.4s step-end infinite;
+}
 .kubo-pixel .kubo-wave {
   animation: kubo-pulse 1s ease-in-out infinite alternate;
 }
@@ -220,9 +226,39 @@ body {
   }
 }
 
+/*
+ * The orb (F2): a page drawn in Kubo's small always-on-top window, outside the
+ * browser. The window is see-through around the orb itself.
+ */
+html.orb,
+html.orb body {
+  background: transparent;
+}
+.orb-fill {
+  animation: orb-fill linear forwards;
+  transform-origin: left;
+}
+@keyframes orb-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.orb-mic-dot {
+  animation: kubo-pulse 0.8s ease-in-out infinite alternate;
+}
+html.orb-asleep *,
+html.orb-asleep *::before,
+html.orb-asleep *::after {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kubo-pixel *,
-  .kubo-pixel {
+  .kubo-pixel,
+  .orb-mic-dot {
     animation: none !important;
   }
 }

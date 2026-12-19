@@ -1,4 +1,5 @@
-# Every suite on Ubuntu and Windows, for every push and pull request (F0.5).
+# Every suite on Ubuntu and Windows, for every push and pull request (F0.5),
+# the desktop shell's too (F2).
 # The browser tests run on Ubuntu for each push, and on both systems nightly.
 name: CI
 
@@ -76,6 +77,37 @@ jobs:
           node-version: 22
       - run: node --test browser-extension/*.test.mjs
         shell: bash
+
+  desktop:
+    name: Desktop shell (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the libraries Tauri builds against on Linux
+        if: runner.os == 'Linux'
+        run: >-
+          sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
+          libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+      # The runners come with Rust; this only makes sure clippy and rustfmt are there.
+      - run: rustup component add clippy rustfmt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
 
   e2e:
     name: End-to-end (${{ matrix.os }})

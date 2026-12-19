@@ -6,9 +6,9 @@ things out without touching your real folders.
 Each start makes a new folder in the system's temp folder with messy demo
 downloads (make_demo_files.py), an empty library and its own database with
 the demo's four subjects, then serves the built app (frontend/dist) on PORT
-(default 8765) with the AI off, no reminders and no folder watching. Your
-~/.contextos and ~/Downloads are never read or written. The folder is left
-behind for a look afterwards.
+(default 8765) with the AI off, no reminders and no folder watching. Nothing
+it is asked to open really opens. Your ~/.contextos and ~/Downloads are never
+read or written. The folder is left behind for a look afterwards.
 """
 
 from __future__ import annotations
@@ -53,9 +53,39 @@ def main(argv: list[str]) -> None:
     from contextos.voice.service import set_service
 
     set_service(fake_service(settings, real_engines=True))
+    no_launches()
+    orb_hears_everything()
     from contextos.cli import main as contextos
 
     contextos(["serve", "--port", str(port)])
+
+
+def no_launches() -> None:
+    """What the tests say to Kubo ("open spotify", from the test ears) must never
+    open a real app or page: here every launch only pretends to work."""
+    from contextos.agent import actions
+
+    actions._spawn = lambda argv: None
+    actions._open_with_system = lambda target: None
+
+
+class _AllSpeech:
+    """Counts every sound as speech."""
+
+    def reset(self) -> None:
+        pass
+
+    def __call__(self, frame) -> float:
+        return 1.0
+
+
+def orb_hears_everything() -> None:
+    """Chrome's fake microphone beeps, and Silero rightly hears no speech in a beep:
+    here the orb's turns count all sound as speech, so a turn ends when the test
+    lets go of the key (the test ears then "hear" their line)."""
+    from contextos.talk.turns import TurnManager, set_manager
+
+    set_manager(TurnManager(scorer=_AllSpeech))
 
 
 # The courses the demo files belong to, as a student would add them in Settings.

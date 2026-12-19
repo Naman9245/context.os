@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kubo</title>
+    <style>
+      /* Shown while Kubo's server starts. The colours are Kubo's (docs/DESIGN.md);
+         the fonts are the system's, since this page has no server to load them from. */
+      :root { color-scheme: light dark; --screen: #0b0d10; --shell: #cbd1d7; --glow: #7cf9e1; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: grid; place-items: center; background: var(--screen); color: #eef1f3;
+        font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+      }
+      main { max-width: 26rem; padding: 2rem; text-align: center; }
+      .tv {
+        width: 88px; height: 72px; margin: 0 auto 1.25rem; border-radius: 22px;
+        background: var(--shell); display: grid; place-items: center;
+      }
+      .screen {
+        width: 66px; height: 48px; border-radius: 14px; background: var(--screen);
+        display: flex; gap: 12px; align-items: center; justify-content: center;
+      }
+      .eye { width: 10px; height: 16px; border-radius: 3px; background: #fff; animation: blink 3s infinite; }
+      @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+      h1 { font-size: 1.15rem; margin: 0 0 0.25rem; }
+      p { margin: 0; color: #a3a9ae; }
+      #problem { display: none; margin-top: 1rem; color: #ffd27a; }
+      #problem.show { display: block; }
+      @media (prefers-reduced-motion: reduce) { .eye { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="tv" aria-hidden="true"><div class="screen"><i class="eye"></i><i class="eye"></i></div></div>
+      <h1>Kubo is starting</h1>
+      <p id="status" role="status">Waking up the server on this laptop...</p>
+      <p id="problem" role="alert"></p>
+    </main>
+  </body>
+</html>

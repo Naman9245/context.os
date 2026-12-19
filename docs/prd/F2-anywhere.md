@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | proposed, 30 November 2026 |
+| Status | built 17 December 2026 (branch f2-anywhere): the desktop app, the orb and the talk pipeline. Waiting: the laptop voice and ears downloaded for the orb, and your try in real apps |
 | Size | L (several weeks of part-time work) |
 | Needs | F1 |
 | Takes over | ASSISTANT.md V3 (without the wake word, which moves to F5), PLAN.md 04b item 1 (start on login), PLAN.md 09's tray icon |
@@ -141,10 +141,86 @@ start on login, and a single instance.
       holding the key and saying "YouTube pe lofi chalao", "aaj kya due hai" and
       "calculator kholo" works, within the speed targets.
 - [ ] After a restart, Kubo is ready without opening anything.
-- [ ] Barge-in, sleep and resume, mic unplugging and no internet each have a
-      test or a scripted check, and pass.
-- [ ] The soak test and the 500-turn test pass.
-- [ ] The recorded-audio tests run in CI.
+- [x] Barge-in, sleep and resume, mic unplugging and no internet each have a
+      test or a scripted check, and pass (`backend/tests/test_talk.py`).
+- [x] The soak test and the 500-turn test pass. The 500 turns pass, and on 18
+      December the app and the server ran 8 hours awake together: memory stayed
+      flat and every turn Kubo handled worked. The soak counted one failed turn,
+      at 02:37: you held Space on the laptop, and Kubo was busy with your turn
+      when the soak's came (the soak row below). The soak now waits such turns out.
+- [x] The recorded-audio tests run in CI: `test_talk.py`, 500 turns included,
+      with the backend, and `e2e/orb.spec.ts` with Chrome's fake mic.
+
+## Measured on this laptop
+
+On the i5-10210U, 17 December 2026, with the test voice and ears (no models)
+unless the row says otherwise. `scripts/talk_turns.py` and `scripts/soak.py`
+make these numbers; the end-to-end test checks the first one on a real page.
+
+| Measure | Target | Measured |
+|---|---|---|
+| Key held long enough, until the orb listens | under 200 ms | 3 ms median, 9 ms p95, 11 ms worst over the server's socket (500 turns); `e2e/orb.spec.ts` asserts under 200 ms with the orb's page in Chrome |
+| Every stage logged per turn | all | `key`, `phrase`, `release`, `listen`, `ears`, the chat's (`rules`, `act`, `ai`), `voice`, `barge_in` |
+| Talking over Kubo, until its voice stops | under 150 ms | 99 ms median, 113 ms p95, 115 ms worst (100 answers talked over) |
+| Key let go, until the answer is ready | | 253 ms median, 313 ms p95 (200 ms of it is the tail kept for the last syllable) |
+| Idle CPU | under 1% | 0.38% of the laptop for the app and its WebView2, 0.06% for the server; 0.48% for both together with the laptop voice and ears warm |
+| Idle memory, voice and ears warm | under 2 GB | 1.41 GB of RAM for both running together, with Piper Alba, Kokoro full and Whisper base warm: the server 879 MB, the app 528 MB (about 40 MB of it Kubo's own program, the rest WebView2). Windows counts 2.26 GB committed, most of it memory the server's engines reserve without using |
+| The server stopping | the orb says so, the next turn works | the app and the orb were back 373 ms after the server answered again |
+| With the laptop voice and ears | | 20 of 20 turns from a spoken "Open Spotify" (made by Piper Alba): the answer ready 1.16 s median after letting go, 1.34 s worst (Whisper base hears it in about 1 s); talking over Kubo 114 ms median, 120 ms worst |
+| 500 turns from recorded audio | no failure | 500 of 500, every fifth talked over (the first run failed 2 in 500: the bug below) |
+| 8-hour soak | no crash, memory growth under 50 MB | the server: 8 hours on the clock (04:03 to 12:03 on 17 December), but the laptop slept for 102 minutes of them, four times between 09:03 and 11:02, so about 6 h 20 min of turns: 764, every fifth talked over, none failed, 396 to 398 MB, rising 0.3 MB an hour, and no failed turn after waking. Not yet a full 8 hours awake: `soak.py` now keeps Windows awake while it runs. The app, through its own orb with a fake mic and no sound, after the fix below: 180 turns in an hour (one every 20 s), none failed, 206 to 208 MB, rising 4 MB an hour (33 MB in 8 hours at that rate; 64 MB an hour before the fix). The app and the server together, 18 December, 02:31 to 10:31, awake throughout (samples never more than 96 s apart): 960 turns, one every 30 s, through the app's own orb with a fake mic and no sound. The server went from 397 to 400 MB (rising 0.4 MB an hour), the app from 205 to 217 MB (rising 1.8 MB an hour, 15 MB in 8 hours at that rate). CPU was 0.10% of the laptop for the server and 0.45% for the app; the app's share rose to between 0.74 and 0.99% in the last 17 minutes, on battery after the charger went off at 10:12. The soak said FAILED for one turn, and the fault wasn't Kubo's. At 02:37:03 you held Space on the laptop for about 2.7 s, so the app started a turn of its own. The soak's turn came 0.65 s later, found Kubo busy and gave up after 10 s. The server logged 960 turns, all of them fine, yours included. `soak.py` now waits such turns out and lists them |
+
+## Decided while building
+
+- **Open question 1, the key:** hold Space for 2 seconds (your answer, 17
+  December 2026), changeable in Settings; this replaces F2.2's Right Ctrl and
+  decision 3 in the index. A shorter press still types its space, when the key
+  comes up. Space with another key, or with a click, goes straight through in
+  order, so fast typing, shortcuts and Figma's hold-Space-to-pan keep working,
+  and Space with Ctrl, Alt, Shift or Win is never touched. In a full-screen game
+  or video, or while presenting, Space belongs to that app; another talk key
+  works there too.
+- **Open question 2, speaking:** every answer is spoken in full, with its cards
+  still in the orb (your answer). "Short ones only" is a setting.
+- **Open question 3, the orb:** bottom right, above the taskbar, draggable and
+  remembered where you leave it (your answer).
+- **F2.13, the shell:** Tauri 2 (your answer); the one-time Rust and C++ build
+  tools setup is in [ARCHITECTURE.md](../ARCHITECTURE.md) section 13. The
+  backend is not bundled as a sidecar: the app starts the existing `contextos
+  serve` from the backend's `.venv`, restarts it when it dies, or uses one that
+  is already running.
+- **The mic and the voice live in the orb's page** (WebView2), not in Python or
+  Rust: the browser engine cancels Kubo's own echo (so talking over it works),
+  follows Windows' default microphone when a headset connects, and runs the
+  app's own audio code.
+- **Talking over Kubo** counts after three 32 ms frames of sure speech, once its
+  voice has played 400 ms (its echo settling); holding the key for 300 ms
+  interrupts it too, and Esc stops it.
+- **Quick type** opens with Ctrl+Alt+K by default.
+- **F2.11, quiet:** Kubo has no spoken reminders yet: reminders are desktop
+  notifications, which Windows' Do not disturb already holds back. The app
+  knows when the laptop is full-screen or presenting and keeps Space out of the
+  way there; spoken reminders, when they come, must check the same.
+- **F2.12, Linux:** Ctrl+Alt+Space on X11, held while talking. Wayland's limits
+  are written down in ARCHITECTURE.md section 13. CI builds and lints the Linux
+  code; it has not been tried on a Linux desktop.
+- **Found by the 500 turns:** the event log trims itself at every 200th event,
+  and that left the saved event unreadable, so one orb turn in 200 failed.
+  `events.record` now keeps the event readable, with a test.
+- **Found by the app's soak:** the orb grew by 0.35 MB a turn (64 MB an hour at
+  a turn every 20 s). Each turn's recording made its own audio context, and
+  WebView2 never frees a context that has had an AudioWorklet node, even after
+  closing it. Recording now keeps one context for the page's life and reuses its
+  nodes; only the mic's source node is new each time (`lib/audio.ts`, with
+  tests). The orb's page then grew 1 to 4 MB per 100 turns instead of 32 to 36.
+  The soak's verdict also judges a short run by where its memory is heading, so a
+  steady climb no longer passes an hour-long run.
+- **Found by the app's 8-hour soak:** the soak's pretend shell started each turn
+  without looking at what Kubo was doing. The app's own key stays live during a
+  soak, and Kubo ignores a new key press while it is busy with a turn, so a turn
+  started on the laptop made the soak's next turn fail. The soak now waits for
+  Kubo to be idle before each turn, and lists the turns it didn't start without
+  counting them.
 
 ## Risks
 

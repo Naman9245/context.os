@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import Page from '../components/Page'
 import EventLog from '../components/EventLog'
 import ExtensionSettings from '../components/ExtensionSettings'
+import TalkSettings from '../components/TalkSettings'
 import VoiceSettings from '../components/VoiceSettings'
 import { ArrowCircle, Badge, Button, Card, Notice, SubjectDot, inputClass } from '../components/ui'
 import { api, type Health, type Subject } from '../lib/api'
@@ -190,6 +191,8 @@ export default function Settings() {
         </section>
 
         <VoiceSettings />
+
+        <TalkSettings />
 
         {health && <ExtensionSettings initial={health} />}
 

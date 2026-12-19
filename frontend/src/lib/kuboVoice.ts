@@ -59,6 +59,14 @@ export function chosenVoice(): Promise<VoicePrefs | null> {
   return loading
 }
 
+/**
+ * Forget the choice loaded earlier: the orb's window stays open for days, and the
+ * voice may be chosen again in the app (the server says so on /api/live).
+ */
+export function forgetChosenVoice(): void {
+  cached = null
+}
+
 /** Save a new choice and tell every open page. */
 export async function chooseVoice(prefs: VoicePrefs): Promise<VoicePrefs> {
   const saved = await voiceApi.savePrefs(prefs)

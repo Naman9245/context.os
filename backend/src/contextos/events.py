@@ -54,7 +54,9 @@ def record(turn: Turn, *, text: str, source: str, reply: Reply | None = None,
             total_ms=turn.elapsed_ms(), stages=turn.stages, ai_requests=turn.ai_requests,
             reply_id=reply_id, error_id=error_id,
         )
-        with Session(get_engine()) as session:
+        # expire_on_commit=False: the trim below commits again, and the caller reads
+        # the event (its id) after this session is closed.
+        with Session(get_engine(), expire_on_commit=False) as session:
             session.add(event)
             session.commit()
             session.refresh(event)
@@ -65,6 +67,23 @@ def record(turn: Turn, *, text: str, source: str, reply: Reply | None = None,
     except Exception as e:
         log.warning("couldn't save the event: %s", type(e).__name__)
         return None
+
+
+def add_stages(event_id: int, stages: list[dict]) -> None:
+    """Stages that end after the event was saved: the orb's voice, which finishes
+    speaking after the reply is in the log. Never raises."""
+    try:
+        from contextos.db import get_engine
+
+        with Session(get_engine()) as session:
+            event = session.get(Event, event_id)
+            if event is None:
+                return
+            event.stages = [*(event.stages or []), *stages]  # a new list, so it is saved
+            session.add(event)
+            session.commit()
+    except Exception as e:
+        log.warning("couldn't add to event %s: %s", event_id, type(e).__name__)
 
 
 def prune(session: Session, *, days: int, max_rows: int, now: datetime | None = None) -> int:
