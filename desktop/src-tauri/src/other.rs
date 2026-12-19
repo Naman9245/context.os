@@ -17,6 +17,7 @@ use crate::link::Combo;
 pub const TALK: &str = "Ctrl+Alt+Space";
 
 /// What the rest of the shell tells the keys (as on Windows).
+#[allow(dead_code)] // Config and Live are for Windows' key machine: nothing reads them here
 pub enum Command {
     Config(keys::Config),
     Live(bool),
@@ -26,6 +27,7 @@ pub enum Command {
 }
 
 /// What the keys tell the rest of the shell (as on Windows).
+#[allow(dead_code)] // only Windows reports sleeping and waking (Power)
 #[derive(Debug)]
 pub enum Event {
     Key(Emit, f64),

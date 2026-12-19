@@ -19,6 +19,10 @@
 //! - While a turn is live a short hold (300 ms) is enough to interrupt Kubo, and
 //!   Esc stops it.
 
+// Only Windows' hook runs the whole machine. Elsewhere the desktop's own shortcut
+// stands in for it (other.rs), and only the tests use the rest.
+#![cfg_attr(not(windows), allow(dead_code))]
+
 /// Windows virtual-key codes (the same numbers on every system here).
 pub mod vk {
     pub const SPACE: u32 = 0x20;
