@@ -94,7 +94,9 @@ node desktop/scripts/make_icons.mjs          # (repo root) the icons, drawn from
   user accepts them.
 - **Privacy:** only `LLM_SNIPPET_CHARS` of a document goes to the LLM, never
   the whole file. `LLM_PROVIDER=none` must keep every feature working on
-  heuristics alone - tests run in that mode with a fake provider.
+  heuristics alone - tests run in that mode with a fake provider. An empty key
+  or an unknown provider counts as `none`; `Settings.llm_problem` says why, and
+  never repeats what the file holds (it could be a key on the wrong line).
 - **Local actions are allowlisted** (open URL, open a file inside the
   library, launch Spotify). No arbitrary shell commands from the chat agent.
 - Heavy dependencies live in pyproject extras per phase (`llm`, `ingest`,
@@ -160,6 +162,11 @@ node desktop/scripts/make_icons.mjs          # (repo root) the icons, drawn from
 - `agent/intents.py` rules run first: no quota, instant. Patterns keep the
   user's casing (titles like "DBMS mini project") and must all be `re.I` -
   a test enforces it. Add new everyday commands here, not to the LLM prompt.
+- Hinglish rules so far are F2's own commands, in Latin letters: "X kholo",
+  "YouTube pe X chalao", "aaj kya due hai". They come before the search rules
+  ("YouTube kholo" is not a search). F6 adds the other verbs.
+- A question never adds a task: "X due friday" is the only rule that makes one
+  from a plain sentence, and it skips questions (`_ASKS`, or a "?" at the end).
 - Anything unmatched, or a vague query ("search me *this*"), goes to the LLM
   with the last 10 messages and up to 10 open tasks. It returns `ChatPlan`
   (reply + at most one action) and `agent/tools.py` runs it. Kubo's text
@@ -282,7 +289,10 @@ node desktop/scripts/make_icons.mjs          # (repo root) the icons, drawn from
   than full (94% of its time in ONNX Runtime's slow `ConvInteger`), so Kubo
   prefers full when both are downloaded (`tts.KOKORO`). Whisper base takes
   0.9-1.25 s a command, whatever its length. Kubo's command words go first
-  in Whisper's prompt (`hints.vocabulary`): without "due" it hears "do".
+  in Whisper's prompt (`hints.vocabulary`): without "due" it hears "do". A few
+  Hinglish commands go last (`hints.EXAMPLES`): without them it translates short
+  Hinglish ("Today, what's due"), and hears "Google Chrome" in a cough. Measure a
+  change there on recorded commands and on noise.
 
 - Music requests go to Spotify when it is installed, videos (lecture,
   tutorial, trailer...) to YouTube. Moods become searches ("something nice" ->

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time as clock
 from datetime import date, datetime, time
 from typing import NamedTuple
 
@@ -22,6 +23,8 @@ from contextos.models import (
 
 # Deadlines are end-of-day: "due 24 Oct" means you have all of the 24th.
 DUE_TIME = time(23, 59)
+# A sheet this old was handed in, or missed, long ago: don't ask when it is due.
+OLD_SHEET_DAYS = 45
 
 
 def long_date(d: date) -> str:
@@ -42,10 +45,18 @@ def days_left(task: Task, today: date) -> int | None:
     return (task.due_at.date() - today).days if task.due_at else None
 
 
+def wants_a_date(doc: Document) -> bool:
+    """Is it worth asking when this is due? Not for an answered copy, or for a sheet from
+    months ago: there is nothing left to hand in."""
+    if doc.doc_type != DocType.assignment or doc.status == DocStatus.skipped or doc.solved:
+        return False
+    return not doc.mtime or clock.time() - doc.mtime <= OLD_SHEET_DAYS * 86400
+
+
 def ensure_assignment_task(session: Session, doc: Document) -> Task | None:
     """Every assignment gets a task. One with no deadline found becomes a question
     for the user ("when is this due?") instead of silently having no date."""
-    if doc.doc_type != DocType.assignment or doc.status == DocStatus.skipped:
+    if not wants_a_date(doc):
         return None
     existing = session.exec(select(Task).where(Task.source_document_id == doc.id)).first()
     if existing is not None:

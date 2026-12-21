@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Page from '../components/Page'
+import ErrorBoundary from '../components/ErrorBoundary'
 import EventLog from '../components/EventLog'
 import ExtensionSettings from '../components/ExtensionSettings'
+import FolderPicker from '../components/organize/FolderPicker'
 import TalkSettings from '../components/TalkSettings'
 import VoiceSettings from '../components/VoiceSettings'
 import { ArrowCircle, Badge, Button, Card, Notice, SubjectDot, inputClass } from '../components/ui'
-import { api, type Health, type Subject } from '../lib/api'
+import { api, type Folders, type Health, type Subject } from '../lib/api'
 import { loadName, saveName } from '../lib/prefs'
 
 const EMPTY = { name: '', code: '', aliases: '', semester: '' }
@@ -16,6 +18,7 @@ export default function Settings() {
   const [nameDraft, setNameDraft] = useState(loadName)
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [health, setHealth] = useState<Health | null>(null)
+  const [folders, setFolders] = useState<Folders | null>(null)
   const [form, setForm] = useState(EMPTY)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -26,6 +29,7 @@ export default function Settings() {
   useEffect(() => {
     load()
     api.get<Health>('/health').then(setHealth)
+    api.get<Folders>('/folders').then(setFolders)
   }, [])
 
   const body = () => ({
@@ -190,6 +194,24 @@ export default function Settings() {
           )}
         </section>
 
+        <section id="folders" className="scroll-mt-20">
+          <h2 className="mb-3 font-semibold">Folders</h2>
+          {folders && (
+            <ErrorBoundary area="part" label="Settings: folders">
+              <FolderPicker folders={folders} onSaved={setFolders} />
+            </ErrorBoundary>
+          )}
+          {health && (
+            <p className="mt-2 text-sm text-stone-500">
+              {health.watching
+                ? 'New files in them are noticed by themselves. '
+                : 'Kubo is not watching them: press Scan now on the Organize page for new files. '}
+              What you approve goes to your library,{' '}
+              <span className="font-mono text-xs break-all">{health.library_root}</span>.
+            </p>
+          )}
+        </section>
+
         <VoiceSettings />
 
         <TalkSettings />
@@ -206,6 +228,9 @@ export default function Settings() {
                   {health.llm_provider === 'none'
                     ? 'Off - files are sorted by rules only, nothing leaves this computer'
                     : `${health.llm_provider} · ${health.llm_model}`}
+                  {health.llm_problem && (
+                    <span className="block break-words text-amber-700 dark:text-amber-300">{health.llm_problem}</span>
+                  )}
                 </dd>
                 <dt className="text-stone-500">Scanned PDFs (OCR)</dt>
                 <dd>
@@ -238,19 +263,14 @@ export default function Settings() {
                     {testResult && <span className="text-xs text-stone-500">{testResult}</span>}
                   </div>
                 </dd>
-                <dt className="text-stone-500">Watched folders</dt>
-                <dd className="font-mono text-xs break-all">
-                  {health.watch_dirs.join(', ')}
-                  {health.watching ? '' : ' (not watching - scan manually)'}
-                </dd>
                 <dt className="text-stone-500">Library</dt>
                 <dd className="font-mono text-xs break-all">{health.library_root}</dd>
               </dl>
             </Card>
             <div className="mt-3">
               <Notice tone="info">
-                These are set in <code className="font-mono">backend/.env</code>. Restart{' '}
-                <code className="font-mono">contextos serve</code> after changing them.
+                These are set in <code className="font-mono">backend/.env</code>. Restart Kubo (or{' '}
+                <code className="font-mono">contextos serve</code>) after changing them.
               </Notice>
             </div>
           </section>

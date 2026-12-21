@@ -35,6 +35,11 @@ def test_prd_table(written, spoken):
     assert say(written) == spoken
 
 
+def test_vs_code_is_an_app_not_versus():
+    assert say("Opening VS Code!") == "Opening V S Code!"
+    assert say("India vs Australia") == "India versus Australia"
+
+
 def test_hinglish_goes_to_devanagari_for_a_hindi_voice():
     assert say("Haan, ho gaya!") == "Haan, ho gaya!"  # a code-mixing voice reads it as is
     assert say("Haan, ho gaya!", hindi=True) == "हाँ, हो गया!"
@@ -204,6 +209,7 @@ def test_the_students_pronunciations_win():
     ("DBMS ke notes kholo", True),
     ("BCS403 ka assignment kab due hai", True),
     ("Main notes kholo", True),
+    ("Thank you, yaar!", True),
     ("open spotify", False),
     ("is it due today?", False),
     ("the band is here", False),
@@ -212,6 +218,18 @@ def test_the_students_pronunciations_win():
 ])
 def test_is_hinglish(text, hinglish):
     assert is_hinglish(text) is hinglish
+
+
+def test_hi_in_the_middle_is_hindi():
+    """"Tumhara hi wait tha": "only", not a hello."""
+    assert to_devanagari("Bas, tumhara hi wait tha.") == "बस, तुम्हारा ही wait था."
+    assert to_devanagari("Hi! Kya haal hai?") == "Hi! क्या हाल है?"
+
+
+def test_kubo_says_its_own_name_koo_bo():
+    """English voices read "Kubo" as "Kyoo-bo"."""
+    assert say("I'm Kubo!") == "I'm Koobo!"
+    assert to_devanagari("Main Kubo hoon") == "मैं कूबो हूँ"
 
 
 def test_to_devanagari_leaves_english_alone():

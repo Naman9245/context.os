@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from contextos.config import Settings, get_settings
 from contextos.llm.base import (
     LLMError,
@@ -21,13 +23,19 @@ __all__ = [
     "set_llm",
 ]
 
+log = logging.getLogger(__name__)
+
 _llm: LLMProvider | None = None
 _built = False
 
 
 def build_llm(settings: Settings) -> LLMProvider | None:
-    """The configured provider, or None in heuristics-only mode (LLM_PROVIDER=none)."""
+    """The configured provider, or None in heuristics-only mode (LLM_PROVIDER=none, or a
+    half-filled backend/.env: that must not break the chat, and Settings says why)."""
     if settings.llm_provider == "none":
+        return None
+    if settings.llm_problem:
+        log.warning("the AI is off: %s", settings.llm_problem)
         return None
 
     # Imported lazily: httpx lives in the `llm` extra.

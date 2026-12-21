@@ -1,5 +1,8 @@
 """Decide where a file should live: LIBRARY_ROOT/<Semester>/<Subject>/<Type>/<Title>.ext
 
+A notice, a whole syllabus or a published paper often belongs to no subject: it goes in
+<Semester>/<Type>/ without one, not under "Unsorted".
+
 Only computes paths. Nothing here touches files - mover.py does that, and
 only after the user approves the plan.
 """
@@ -17,10 +20,13 @@ TYPE_FOLDERS = {
     DocType.assignment: "Assignments",
     DocType.question_paper: "Question Papers",
     DocType.lab: "Lab",
+    DocType.project: "Projects",
     DocType.syllabus: "Syllabus",
     DocType.notice: "Notices",
+    DocType.research: "Research Papers",
     DocType.other: "Other",
 }
+NEEDS_NO_SUBJECT = {DocType.syllabus, DocType.notice, DocType.research}
 NO_SEMESTER = "General"
 NO_SUBJECT = "Unsorted"
 
@@ -49,12 +55,10 @@ def target_path(
     suffix: str,
     fallback_title: str,
 ) -> Path:
-    folder = (
-        library_root
-        / safe_component(semester, NO_SEMESTER)
-        / safe_component(subject, NO_SUBJECT)
-        / TYPE_FOLDERS[doc_type]
-    )
+    folder = library_root / safe_component(semester, NO_SEMESTER)
+    if (subject and subject.strip()) or doc_type not in NEEDS_NO_SUBJECT:
+        folder /= safe_component(subject, NO_SUBJECT)
+    folder /= TYPE_FOLDERS[doc_type]
     name = safe_component(title, safe_component(fallback_title, "Untitled"), max_len=120)
     return folder / f"{name}{suffix.lower()}"
 

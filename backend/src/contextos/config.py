@@ -13,7 +13,8 @@ from typing import Annotated, Literal
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-LLMProviderName = Literal["none", "gemini", "groq"]
+# The AIs Kubo can use, and the setting that holds each one's key.
+LLM_KEYS = {"gemini": "gemini_api_key", "groq": "groq_api_key"}
 
 # backend/, found from this file, so `contextos serve` reads backend/.env from
 # any folder. A .env in the folder it starts from is read after it, and wins.
@@ -51,13 +52,17 @@ class Settings(BaseSettings):
     reminders_enabled: bool = True
     reminder_check_minutes: int = 15
 
-    # "none" is the heuristics-only mode: nothing leaves the machine.
-    llm_provider: LLMProviderName = "none"
+    # "none" is the heuristics-only mode: nothing leaves the machine. An empty key or a
+    # name Kubo doesn't know leaves the AI off too, and `llm_problem` says why.
+    llm_provider: str = "none"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.5-flash"
+    # The "lite" models answer a chat message in 1 to 4 seconds; the bigger ones are often
+    # overloaded on the free tier (22 Dec 2026: 503s, and no answer in 40 seconds).
+    gemini_model: str = "gemini-3.5-flash-lite"
     # Tried in order when the main model is busy or out of quota (comma-separated).
-    # Free-tier quotas are per model, so each one adds a day's worth of requests.
-    gemini_fallback_model: str = "gemini-3.5-flash-lite,gemini-flash-lite-latest"
+    # Free-tier quotas are per model, so each one adds a day's worth of requests. The
+    # last is a name Google keeps pointing at a current model, for when the others retire.
+    gemini_fallback_model: str = "gemini-3.1-flash-lite,gemini-3.5-flash,gemini-flash-lite-latest"
     # How hard Gemini thinks before answering: minimal | low | medium | high, or empty for
     # the model's default. Sorting files needs little, and "minimal" is about twice as fast.
     gemini_thinking_level: str = "minimal"
@@ -71,8 +76,8 @@ class Settings(BaseSettings):
     # Retries per model on "busy" errors before moving to the fallback model.
     llm_max_retries: int = 2
     llm_timeout_seconds: float = 60.0
-    # A chat turn starts no new AI request after this many seconds (the app also
-    # has a Stop button). The request already running keeps LLM_TIMEOUT_SECONDS.
+    # A chat turn asks the AI for no longer than this many seconds in all (the app also
+    # has a Stop button). LLM_TIMEOUT_SECONDS is for sorting files, when nobody waits.
     chat_turn_seconds: float = 45.0
 
     # The event log: what was asked and how it went, kept on this laptop only.
@@ -112,6 +117,11 @@ class Settings(BaseSettings):
     def _sort_days(cls, value: list[int]) -> list[int]:
         return sorted({d for d in value if d >= 0}, reverse=True)
 
+    @field_validator("llm_provider", mode="after")
+    @classmethod
+    def _tidy_provider(cls, value: str) -> str:
+        return value.strip().lower() or "none"
+
     @field_validator("data_dir", "library_root", mode="after")
     @classmethod
     def _expand(cls, value: Path) -> Path:
@@ -121,6 +131,27 @@ class Settings(BaseSettings):
     @classmethod
     def _expand_all(cls, value: list[Path]) -> list[Path]:
         return [p.expanduser() for p in value]
+
+    @property
+    def llm_problem(self) -> str | None:
+        """Why the AI that was asked for is off, in words the student can act on. It never
+        repeats what the file says: a key pasted on the wrong line must not be shown."""
+        if self.llm_provider == "none":
+            return None
+        key = LLM_KEYS.get(self.llm_provider)
+        if key is None:
+            return "LLM_PROVIDER in backend/.env must be gemini, groq or none."
+        if not getattr(self, key).strip():
+            return (f"The {self.llm_provider.title()} key is missing: "
+                    f"{key.upper()} in backend/.env is empty.")
+        return None
+
+    @property
+    def llm_in_use(self) -> tuple[str, str | None]:
+        """The AI Kubo really uses and its main model: ("none", None) when it is off."""
+        if self.llm_provider == "none" or self.llm_problem:
+            return "none", None
+        return self.llm_provider, getattr(self, f"{self.llm_provider}_model")
 
     @property
     def database_url(self) -> str:

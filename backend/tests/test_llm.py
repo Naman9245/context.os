@@ -4,7 +4,15 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from contextos.llm.base import LLMError, LLMUnavailable, parse_json_text
+from contextos.agent import trace
+from contextos.config import Settings
+from contextos.llm import build_llm
+from contextos.llm.base import (
+    CHAT_PATIENCE_SECONDS,
+    LLMError,
+    LLMUnavailable,
+    parse_json_text,
+)
 from contextos.llm.cache import LLMCache
 from contextos.llm.gemini import GeminiProvider
 from contextos.llm.groq import GroqProvider
@@ -293,6 +301,136 @@ def test_rate_limiter_spaces_calls_evenly():
     assert slept == [2.0, 2.0]
 
 
+def test_a_chat_message_may_go_ahead_of_its_turn():
+    """Even spacing (one every 6 s) made a quick second message wait for nothing."""
+    now = [0.0]
+    waits: list[float] = []
+
+    def sleep(s: float) -> None:
+        waits.append(round(s, 1))
+        now[0] += s
+
+    limiter = RateLimiter(10, clock=lambda: now[0], sleep=sleep)  # one every 6 s
+    for _ in range(4):
+        limiter.acquire(ahead=3)
+    assert waits == []  # four quick messages in a row
+    limiter.acquire(ahead=3)
+    assert waits == [6.0]  # the fifth waits, so the minute's quota still holds
+    limiter.acquire()  # a scan never goes ahead: it waits for all of them
+    assert waits == [6.0, 24.0]
+
+
+def test_only_a_chat_goes_ahead_of_the_even_spacing():
+    p, asked = make_gemini(lambda r: gemini_reply("ok"), requests_per_minute=10)
+    waits: list[float] = []
+    p._sleep = waits.append
+    with trace.traced(budget_seconds=30):
+        for _ in range(3):
+            p.complete("hello")
+    assert len(asked) == 3 and waits == []
+    p.complete("sort this file")
+    assert len(waits) == 1 and waits[0] > 12
+
+
+def test_in_a_chat_a_model_with_a_backup_gets_only_a_few_seconds():
+    allowed: list[tuple[str, float]] = []
+
+    def handler(request):
+        model = request.url.path.split("/")[-1].split(":")[0]
+        allowed.append((model, request.extensions["timeout"]["read"]))
+        if model == "main-model":
+            raise httpx.ReadTimeout("no answer")
+        return gemini_reply("from backup")
+
+    p, _ = make_gemini(handler)
+    with trace.traced(budget_seconds=30):
+        assert p.complete("hello") == "from backup"
+    (main, first), (backup, second) = allowed
+    assert (main, first) == ("main-model", CHAT_PATIENCE_SECONDS)
+    # The last one may use what is left of the turn, and no more.
+    assert backup == "backup-model" and 25 < second <= 30
+
+    allowed.clear()
+    p2, _ = make_gemini(handler)
+    p2.complete("sort this file")  # nobody is waiting: the provider's own timeout
+    assert [seconds for _, seconds in allowed] == [p2._client.timeout.read] * 2
+
+
+def test_a_model_that_never_answers_is_busy_not_the_internet():
+    def handler(request):
+        raise httpx.ReadTimeout("no answer")
+
+    p, _ = make_gemini(handler)
+    with pytest.raises(LLMUnavailable) as e:
+        p.complete("hello")
+    assert e.value.kind == "busy"  # it used to say "I can't reach the internet"
+
+
+def test_a_model_that_stays_busy_is_left_alone_for_longer():
+    now = [0.0]
+    healthy = [False]
+
+    def handler(request):
+        if "main-model" in request.url.path and not healthy[0]:
+            return httpx.Response(503)
+        return gemini_reply("ok")
+
+    p, asked = make_gemini(handler, clock=lambda: now[0], cooldown_seconds=60)
+    rests = []
+    for _ in range(6):
+        p.complete("hello")
+        rests.append(p.status()[0]["seconds_left"])
+        now[0] += rests[-1] + 1
+    assert rests == [60, 120, 240, 480, 900, 900]  # never more than a quarter of an hour
+    healthy[0] = True
+    p.complete("hello")
+    assert asked[-1] == "main-model" and p.status()[0]["state"] == "ready"
+    healthy[0] = False
+    p.complete("hello")
+    assert p.status()[0]["seconds_left"] == 60  # it recovered: the count starts again
+
+
+def test_the_temperature_is_sent():
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content)["generationConfig"]["temperature"])
+        return gemini_reply('{"word": "ok"}')
+
+    p, _ = make_gemini(handler)
+    p.complete_json("sort this file", Answer)
+    p.complete_json("hello", Answer, temperature=0.7)
+    assert sent == [0.2, 0.7]
+
+
 def test_missing_key_is_a_clear_error():
     with pytest.raises(LLMError, match="GEMINI_API_KEY"):
         GeminiProvider("", "m")
+
+
+@pytest.mark.parametrize("provider, gemini, groq, names", [
+    ("gemini", "", "", "GEMINI_API_KEY"),
+    ("gemini", "   ", "a-key", "GEMINI_API_KEY"),
+    ("groq", "a-key", "", "GROQ_API_KEY"),
+    ("google", "a-key", "a-key", "LLM_PROVIDER"),
+])
+def test_a_half_filled_env_turns_the_ai_off_and_says_why(tmp_path, provider, gemini, groq, names):
+    s = Settings(_env_file=None, data_dir=tmp_path, llm_provider=provider,
+                 gemini_api_key=gemini, groq_api_key=groq)
+    assert build_llm(s) is None
+    assert names in s.llm_problem
+    assert s.llm_in_use == ("none", None)
+
+
+def test_the_provider_may_be_typed_in_any_case(tmp_path):
+    for typed, meant in ((" Gemini ", "gemini"), ("GROQ", "groq"), ("None", "none"), ("", "none")):
+        assert Settings(_env_file=None, llm_provider=typed).llm_provider == meant
+    s = Settings(_env_file=None, data_dir=tmp_path, llm_provider="Gemini",
+                 gemini_api_key="a-key", gemini_model="m")
+    assert isinstance(build_llm(s), GeminiProvider)
+    assert s.llm_problem is None and s.llm_in_use == ("gemini", "m")
+
+
+def test_a_key_pasted_on_the_wrong_line_is_not_shown():
+    s = Settings(_env_file=None, llm_provider="AIzaSyD-this-is-my-secret-key")
+    assert s.llm_problem and "secret" not in s.llm_problem.lower()

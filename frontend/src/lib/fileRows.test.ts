@@ -16,6 +16,8 @@ const doc = (id: number, semester: string | null, subject: string | null): Doc =
   semester,
   confidence: 1,
   classified_by: 'rules',
+  reason: null,
+  left_by: null,
   extraction: 'pdf',
   error: null,
   status: 'organized',

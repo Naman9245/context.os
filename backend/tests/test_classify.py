@@ -127,9 +127,11 @@ class FakeLLM(LLMProvider):
         super().__init__("fake-model")
         self.reply = reply
         self.prompts: list[str] = []
+        self.systems: list[str] = []
 
-    def complete_json(self, prompt: str, schema: type[BaseModel], *, system: str = ""):
+    def complete_json(self, prompt: str, schema: type[BaseModel], *, system: str = "", **_):
         self.prompts.append(prompt)
+        self.systems.append(system)
         if isinstance(self.reply, Exception):
             raise self.reply
         return schema.model_validate(self.reply)

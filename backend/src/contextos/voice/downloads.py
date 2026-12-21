@@ -82,6 +82,7 @@ class Downloads:
         self._jobs: dict[str, _Job] = {}
         self._lock = threading.Lock()
         self.on_removed = on_removed  # the voice service lets go of a removed model
+        self.on_ready: Callable[[str], None] | None = None  # the set-up waits for its models
 
     # -- what is there ------------------------------------------------------------
 
@@ -137,16 +138,14 @@ class Downloads:
         info = self.info(model_id)
         with self._lock:
             job = self._jobs.get(info.id)
-            if job is not None and job.state == "downloading":
-                return self.status(info.id)
-            if self.ready(info.id):
-                return self.status(info.id)
-            job = _Job(info.id, total=info.size, done=self._on_disk(info))
-            self._jobs[info.id] = job
-            job.thread = threading.Thread(target=self._run, args=(job, info),
-                                          name=f"download-{info.id}", daemon=True)
-            job.thread.start()
-        return self.status(info.id)
+            running = job is not None and job.state == "downloading"
+            if not running and not self.ready(info.id):
+                job = _Job(info.id, total=info.size, done=self._on_disk(info))
+                self._jobs[info.id] = job
+                job.thread = threading.Thread(target=self._run, args=(job, info),
+                                              name=f"download-{info.id}", daemon=True)
+                job.thread.start()
+        return self.status(info.id)  # outside the lock: it takes the lock itself
 
     def cancel(self, model_id: str) -> dict:
         with self._lock:
@@ -182,6 +181,14 @@ class Downloads:
     # -- the work --------------------------------------------------------------------------
 
     def _run(self, job: _Job, info: ModelInfo) -> None:
+        if self._get(job, info) and self.on_ready:
+            try:
+                self.on_ready(info.id)
+            except Exception:
+                log.exception("the %s model arrived, but Kubo couldn't switch to it", info.id)
+
+    def _get(self, job: _Job, info: ModelInfo) -> bool:
+        """Download every file; whether the model is ready now."""
         folder = self.root / info.id
         try:
             folder.mkdir(parents=True, exist_ok=True)
@@ -206,6 +213,7 @@ class Downloads:
             log.info("downloaded the %s model (%d MB)", info.id, info.size // 2**20)
             with self._lock:
                 self._jobs.pop(info.id, None)
+            return True
         except _Cancelled:
             job.state = "cancelled"
             log.info("download of %s paused by the student", info.id)
@@ -216,6 +224,7 @@ class Downloads:
             job.state = "failed"
             job.error = "The download stopped. Press Download to try again; it resumes."
             log.warning("download of %s failed: %r", info.id, e)
+        return False
 
     def _fetch(self, client, job: _Job, f: ModelFile, target: Path, before: int) -> None:
         import httpx

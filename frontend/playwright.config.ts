@@ -22,8 +22,14 @@ const PROJECTS = [
   { name: 'desktop-dark', width: 1440, height: 900, colorScheme: 'dark', port: 8774 },
 ] as const
 
+// E2E_PROJECT=phone-dark runs one of them, with its own server and results folder, so
+// several can run next to each other.
+const only = process.env.E2E_PROJECT
+const projects = PROJECTS.filter((p) => !only || p.name === only)
+
 export default defineConfig({
   testDir: './e2e',
+  outputDir: only ? `./test-results/${only}` : './test-results',
   // One test at a time: the tests of a project share its server.
   workers: 1,
   fullyParallel: false,
@@ -44,7 +50,7 @@ export default defineConfig({
       ],
     },
   },
-  projects: PROJECTS.map((p) => ({
+  projects: projects.map((p) => ({
     name: p.name,
     use: {
       baseURL: `http://127.0.0.1:${p.port}`,
@@ -52,7 +58,7 @@ export default defineConfig({
       colorScheme: p.colorScheme,
     },
   })),
-  webServer: PROJECTS.map((p) => ({
+  webServer: projects.map((p) => ({
     command: `"${python}" "${server}" ${p.port}`,
     url: `http://127.0.0.1:${p.port}/api/health`,
     reuseExistingServer: false,

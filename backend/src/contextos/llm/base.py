@@ -9,9 +9,10 @@ class owns everything a free tier needs around that call:
 - retries with backoff only on the last model in the chain;
 - an on-disk cache, so re-scanning a file never spends quota twice;
 - JSON mode validated against a Pydantic model, with one repair retry;
-- inside a chat turn (agent/trace.py): each request is recorded for the event
-  log, Stop is honoured before a request starts, and no new request starts
-  once the turn is out of time.
+- inside a chat turn (agent/trace.py), where somebody is waiting: each request
+  is recorded for the event log, Stop is honoured before a request starts, a few
+  quick messages need not wait for their even spacing, a model with a backup gets
+  only a few seconds to answer, and no request outlives the turn.
 """
 
 from __future__ import annotations
@@ -30,6 +31,8 @@ from contextos.llm.cache import LLMCache
 from contextos.llm.ratelimit import RateLimiter
 
 T = TypeVar("T", bound=BaseModel)
+
+STEADY = 0.2  # the temperature for sorting files and reading names: the same answer each time
 
 
 class LLMError(Exception):
@@ -59,6 +62,15 @@ class ModelUnavailable(LLMError):
 
 # A 429 asking us to wait longer than this is a used-up quota, not a burst limit.
 QUOTA_WAIT_SECONDS = 30.0
+
+# In a chat turn, how long a model may take while another could be asked instead: an
+# overloaded Gemini model can hang for a minute, longer than the whole turn. The fast
+# models answer in 1 to 4 seconds.
+CHAT_PATIENCE_SECONDS = 8.0
+# In a chat turn, how many requests may go ahead of the even spacing.
+CHAT_AHEAD = 3
+# A model that stays busy is left alone for longer each time, up to this.
+MAX_COOLDOWN_SECONDS = 15 * 60.0
 
 
 UnavailableKind = Literal["busy", "quota", "offline", "slow"]
@@ -121,6 +133,7 @@ class LLMProvider:
         # model -> (clock time before which it is not worth asking, why). Saves
         # paying for a busy or exhausted model on every request.
         self._cooldown: dict[str, tuple[float, str]] = {}
+        self._busy_in_a_row: dict[str, int] = {}
         # For Diagnostics: requests left per model when the provider says (Groq
         # does, Gemini doesn't), and the last model that answered.
         self.quota: dict[str, dict] = {}
@@ -133,8 +146,10 @@ class LLMProvider:
 
     # -- subclass hook -----------------------------------------------------
 
-    def _request(self, model: str, system: str, prompt: str, json_mode: bool) -> str:
-        """Send one request to one model and return the text of the reply.
+    def _request(self, model: str, system: str, prompt: str, json_mode: bool, *,
+                 temperature: float, timeout: float | None) -> str:
+        """Send one request to one model and return the text of the reply. `timeout` is
+        how many seconds it may take (None: the provider's own LLM_TIMEOUT_SECONDS).
 
         Raise TransientLLMError for busy/rate-limit/network errors and LLMError
         for anything else.
@@ -143,7 +158,8 @@ class LLMProvider:
 
     # -- public API --------------------------------------------------------
 
-    def complete(self, prompt: str, *, system: str = "", json_mode: bool = False) -> str:
+    def complete(self, prompt: str, *, system: str = "", json_mode: bool = False,
+                 temperature: float = STEADY) -> str:
         key = None
         if self.cache is not None:
             key = self.cache.key(self.name, self.model, system, prompt, json_mode)
@@ -152,13 +168,14 @@ class LLMProvider:
                 trace.note_cached()
                 return cached
 
-        text = self._with_fallback(system, prompt, json_mode)
+        text = self._with_fallback(system, prompt, json_mode, temperature)
 
         if self.cache is not None and key is not None:
             self.cache.put(key, text)
         return text
 
-    def complete_json(self, prompt: str, schema: type[T], *, system: str = "") -> T:
+    def complete_json(self, prompt: str, schema: type[T], *, system: str = "",
+                      temperature: float = STEADY) -> T:
         """Ask for JSON matching `schema`. One repair attempt if the reply is invalid."""
         instructions = (
             f"{system}\n\nRespond with a single JSON object only, no prose. "
@@ -166,7 +183,8 @@ class LLMProvider:
             f"{json.dumps(schema.model_json_schema())}"
         ).strip()
 
-        text = self.complete(prompt, system=instructions, json_mode=True)
+        text = self.complete(prompt, system=instructions, json_mode=True,
+                             temperature=temperature)
         try:
             return schema.model_validate(parse_json_text(text))
         except (ValueError, ValidationError) as first_error:
@@ -176,7 +194,8 @@ class LLMProvider:
                 f"{prompt}\n\nYour previous reply was not valid:\n{text[:2000]}\n"
                 f"Error: {str(first_error)[:500]}\nReply again with corrected JSON only."
             )
-            text = self.complete(repair, system=instructions, json_mode=True)
+            text = self.complete(repair, system=instructions, json_mode=True,
+                                 temperature=temperature)
             try:
                 return schema.model_validate(parse_json_text(text))
             except (ValueError, ValidationError) as e:
@@ -201,7 +220,16 @@ class LLMProvider:
                 out.append({"model": model, "state": "ready", "seconds_left": None})
         return out
 
-    def _with_fallback(self, system: str, prompt: str, json_mode: bool) -> str:
+    def _rest(self, model: str) -> None:
+        """Leave a busy model alone: a minute, then two, four... Every try at one that
+        stays overloaded makes somebody wait for nothing."""
+        times = self._busy_in_a_row[model] = self._busy_in_a_row.get(model, 0) + 1
+        seconds = min(self.cooldown_seconds * 2 ** (times - 1),
+                      max(MAX_COOLDOWN_SECONDS, self.cooldown_seconds))
+        self._cooldown[model] = (self._clock() + seconds, "busy")
+
+    def _with_fallback(self, system: str, prompt: str, json_mode: bool,
+                       temperature: float = STEADY) -> str:
         now = self._clock()
         cooling = {m: why for m, (until, why) in self._cooldown.items() if until > now}
         ready = [m for m in self.models if m not in cooling]
@@ -219,8 +247,9 @@ class LLMProvider:
             try:
                 # A busy model is skipped at once while others remain: the next one is
                 # more likely to answer than a retry is. Only the last one is retried.
-                return self._with_retries(model, system, prompt, json_mode,
-                                          retries=self.max_retries if is_last else 0)
+                return self._with_retries(model, system, prompt, json_mode, temperature,
+                                          retries=self.max_retries if is_last else 0,
+                                          has_backup=not is_last)
             except ModelUnavailable as e:
                 last = e
                 offline = False
@@ -231,23 +260,34 @@ class LLMProvider:
                 busy = True
                 offline = offline and e.network
                 if not is_last:
-                    self._cooldown[model] = (self._clock() + self.cooldown_seconds, "busy")
+                    self._rest(model)
         kind: UnavailableKind = "offline" if offline else "busy" if busy else "quota"
         raise LLMUnavailable(f"no model could answer ({', '.join(ready)}): {last}",
                              kind=kind) from last
 
+    @staticmethod
+    def _patience(turn: trace.Turn | None, has_backup: bool) -> float | None:
+        """How many seconds a request may take; None is the provider's own timeout."""
+        if turn is None:
+            return None  # nobody is waiting: a scan
+        left = turn.seconds_left()
+        limits = [s for s in (left, CHAT_PATIENCE_SECONDS if has_backup else None)
+                  if s is not None]
+        return max(1.0, min(limits)) if limits else None
+
     def _with_retries(self, model: str, system: str, prompt: str, json_mode: bool,
-                      retries: int) -> str:
+                      temperature: float, retries: int, has_backup: bool) -> str:
         turn = trace.current()
         for attempt in range(retries + 1):
             if turn is not None:
                 turn.check()  # Stop was pressed while we waited: start nothing new
                 if turn.out_of_time():
                     raise LLMUnavailable("the chat turn ran out of time", kind="slow")
-            self._limiter(model).acquire()
+            self._limiter(model).acquire(ahead=CHAT_AHEAD if turn is not None else 0)
             start = time.perf_counter()
             try:
-                text = self._request(model, system, prompt, json_mode)
+                text = self._request(model, system, prompt, json_mode, temperature=temperature,
+                                     timeout=self._patience(turn, has_backup))
             except TransientLLMError as e:
                 trace.note_ai_request(model, ok=False, ms=_ms(start),
                                       error="offline" if e.network else "busy")
@@ -264,6 +304,7 @@ class LLMProvider:
                 trace.note_ai_request(model, ok=False, ms=_ms(start), error=type(e).__name__)
                 raise
             trace.note_ai_request(model, ok=True, ms=_ms(start))
+            self._busy_in_a_row.pop(model, None)
             self.last_answer = {"model": model, "at": datetime.now(UTC).isoformat(
                 timespec="seconds")}
             return text

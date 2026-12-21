@@ -65,8 +65,17 @@ def put_prefs(body: VoicePrefs, session: Session = Depends(get_session)) -> Voic
             service.voice(body.hindi_voice)
     except VoiceUnavailable as e:
         raise HTTPException(422, str(e)) from None
-    saved = voice_prefs.save(session, body)
-    service.warm(saved)
+    before = voice_prefs.load(session)
+    if (body.voice, body.hindi_voice, body.ears) != (before.voice, before.hindi_voice,
+                                                     before.ears):
+        service.setup.call_off()  # they chose something else while it downloads
+    return _use(session, body)
+
+
+def _use(session: Session, prefs: VoicePrefs) -> VoicePrefs:
+    """Save the choice, load its models ahead of time, and tell the orb and open pages."""
+    saved = voice_prefs.save(session, prefs)
+    get_service().warm(saved)
     from contextos.talk.turns import voice_prefs_changed
 
     voice_prefs_changed(saved)
@@ -259,6 +268,29 @@ def download(model_id: str, body: DownloadIn) -> dict:
     if not body.agree:
         raise HTTPException(400, "A model downloads only after you agree to it.")
     return get_service().downloads.start(model_id)
+
+
+def _switch(choice: dict) -> None:
+    """The set-up's models have all arrived (called from a download's thread)."""
+    with Session(get_engine()) as session:
+        _use(session, voice_prefs.load(session).model_copy(update=choice))
+
+
+@router.post("/setup")
+def set_up(body: DownloadIn) -> dict:
+    """Kubo's natural voice and ears in one step: download what is missing, then switch."""
+    if not body.agree:
+        raise HTTPException(400, "The voices download only after you agree to them.")
+    service = get_service()
+    service.setup.start(_switch)
+    return service.setup.status()
+
+
+@router.post("/setup/pause")
+def pause_set_up() -> dict:
+    service = get_service()
+    service.setup.pause()
+    return service.setup.status()
 
 
 @router.post("/models/{model_id}/cancel")

@@ -2,11 +2,12 @@
 
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from contextos.agent import actions, apps, tools
-from contextos.agent.apps import find_app, installed_command
+from contextos.agent.apps import find_app, installed_command, installed_shortcut
 
 
 class FakeSystemd:
@@ -159,6 +160,67 @@ def test_stale_and_store_app_paths_are_not_used(windows, tmp_path):
                        ("HKCU", "wt.exe"): str(store_copy)})
     assert installed_command(find_app("chrome")) is None    # left behind by an uninstall
     assert installed_command(find_app("terminal")) is None  # only its PATH alias can start it
+
+
+@pytest.fixture
+def start_menu(tmp_path, monkeypatch, windows):
+    """A pretend Windows PC with these shortcuts and Store apps, and nothing on PATH."""
+    monkeypatch.undo()  # the real lookups, on made-up folders
+    windows()
+
+    def install(*shortcuts: str, store=()):
+        for i, name in enumerate(shortcuts):
+            folder = tmp_path / ("PROGRAMDATA" if i % 2 else "APPDATA") / "Microsoft" / \
+                "Windows" / "Start Menu" / "Programs" / Path(name).parent
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / f"{Path(name).name}.lnk").touch()
+        for family in store:
+            (tmp_path / "LOCALAPPDATA" / "Packages" / family).mkdir(parents=True)
+        for base in ("APPDATA", "PROGRAMDATA", "LOCALAPPDATA"):
+            monkeypatch.setenv(base, str(tmp_path / base))
+        monkeypatch.setattr(apps.os, "name", "nt")
+    return install
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Start menu folders are a Windows thing")
+def test_apps_are_found_in_the_start_menu(start_menu):
+    start_menu("Discord Inc/Discord", "Telegram", "Postman/Postman",
+               "JetBrains/PyCharm Community Edition 2026.1", "JetBrains/PyCharm 2026.2.1",
+               "Steam Support Center")
+    for name in ("discord", "telegram", "postman"):
+        assert installed_shortcut(find_app(name)).lower().endswith(f"{name}.lnk")
+    assert installed_shortcut(find_app("pycharm")).endswith("Community Edition 2026.1.lnk")
+    assert installed_shortcut(find_app("steam")) is None  # another program with that word
+    assert installed_shortcut(find_app("whatsapp")) is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Store apps are a Windows thing")
+def test_store_apps_are_found_by_their_package(start_menu):
+    start_menu(store=["5319275A.WhatsAppDesktop_cv1g1gvanyjgm"])
+    assert installed_shortcut(find_app("whatsapp")) == (
+        r"shell:AppsFolder\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App")
+    assert installed_shortcut(find_app("camera")) is None
+
+
+def test_a_shortcut_left_behind_opens_the_web_version(monkeypatch):
+    opened = []
+
+    def refuse_shortcuts(target):
+        if target.endswith(".lnk"):
+            raise FileNotFoundError(target)
+        opened.append(target)
+
+    monkeypatch.setattr(actions, "installed_command", lambda app: None)
+    monkeypatch.setattr(actions, "installed_shortcut", lambda app: r"C:\Start\Discord.lnk")
+    monkeypatch.setattr(actions, "_open_with_system", refuse_shortcuts)
+    assert actions.launch_app(find_app("discord")) == "web"
+    assert opened == ["https://discord.com/app"]
+
+
+def test_no_two_apps_share_a_name():
+    names = [alias for app in apps.APPS for alias in app.aliases]
+    assert len(names) == len(set(names))
+    assert not set(names) & set(apps.SITES)
 
 
 def test_other_systems_have_no_registry(windows, monkeypatch):

@@ -13,7 +13,7 @@ import {
 } from './icons'
 import { KuboGlyph } from './Kubo'
 import { SubjectDot } from './ui'
-import { api, onChatChanged, type ChatMessage, type Subject } from '../lib/api'
+import { api, onChatChanged, onSubjectsChanged, type ChatMessage, type Subject } from '../lib/api'
 import { useName } from '../lib/useName'
 
 const PAGES = [
@@ -54,7 +54,9 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
 
   // Subjects can be added in Settings or found by the organiser: reload on every page.
   useEffect(() => {
-    api.get<Subject[]>('/subjects').then(setSubjects, () => setSubjects([]))
+    const load = () => api.get<Subject[]>('/subjects').then(setSubjects, () => setSubjects([]))
+    void load()
+    return onSubjectsChanged(load)
   }, [pathname])
 
   useEffect(() => {

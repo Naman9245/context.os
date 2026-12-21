@@ -100,7 +100,7 @@ export default function Diagnostics() {
               <Section title="AI">
                 <Facts
                   rows={[
-                    ['Provider', info.ai.provider === 'none' ? 'Off - rules only' : `${info.ai.provider} · ${info.ai.model}`],
+                    ['Provider', info.ai.provider === 'none' ? `Off - rules only${info.ai.problem ? `. ${info.ai.problem}` : ''}` : `${info.ai.provider} · ${info.ai.model}`],
                     ['Last answer', info.ai.last_answer ? `${info.ai.last_answer.model}, ${when(info.ai.last_answer.at)}` : '-'],
                   ]}
                 />

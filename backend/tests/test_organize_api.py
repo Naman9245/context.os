@@ -5,7 +5,7 @@ from pathlib import Path
 from sqlmodel import select
 
 from contextos import llm
-from contextos.models import Task, TaskStatus
+from contextos.models import Document, Task, TaskStatus
 from tests.makefiles import make_pdf
 
 
@@ -23,26 +23,32 @@ def test_full_organise_flow(client, settings, session):
     make_pdf(inbox / "random.pdf", "nothing recognisable here at all")
 
     status = client.post("/api/organize/scan?wait=true").json()
-    assert status["report"]["new"] == 3
-    assert status["pending"] == 3
+    assert status["report"]["new"] == 3 and status["report"]["left"] == 1
+    assert status["pending"] == 2
 
     plan = _plan_by_name(client)
     a = plan["DBMS_Assignment_2.pdf"]
     assert a["destination"] == "Sem 4/Database Management Systems/Assignments/DBMS Assignment 2.pdf"
+    assert a["reason"] == "“DBMS” in its name"
     assert a["deadlines"][0]["status"] == "suggested"
-    assert plan["random.pdf"]["destination"].startswith("General/Unsorted/")
+
+    # Nothing in the third one says college work: it stays where it is, and Kubo says so.
+    left = client.get("/api/organize/plan?status=skipped").json()
+    assert [(d["filename"], d["left_by"], d["reason"]) for d in left] == [
+        ("random.pdf", "kubo", "nothing in it says college work")]
 
     # Nothing has moved yet - the plan is a dry run.
     assert (inbox / "DBMS_Assignment_2.pdf").exists()
     assert not settings.library_root.exists()
 
-    # Fix the unrecognised one by hand; a new subject gets created on the fly.
-    edited = client.patch(f"/api/organize/documents/{plan['random.pdf']['id']}",
+    # Saying what it is brings it into the plan; a new subject gets created on the fly.
+    edited = client.patch(f"/api/organize/documents/{left[0]['id']}",
                           json={"subject": "Maths", "doc_type": "notes", "semester": "Sem 1"})
     assert edited.json()["destination"] == "Sem 1/Maths/Notes/Random.pdf"
-    assert edited.json()["classified_by"] == "you"
+    assert edited.json()["classified_by"] == "you" and edited.json()["status"] == "planned"
 
-    ids = [d["id"] for d in plan.values()]
+    ids = [d["id"] for d in client.get("/api/organize/plan").json()]
+    assert len(ids) == 3
     moved = client.post("/api/organize/apply", json={"document_ids": ids}).json()
     assert sorted(moved["moved"]) == sorted(ids)
     assert list(inbox.iterdir()) == []
@@ -93,9 +99,9 @@ def test_subject_learns_its_semester_and_earlier_files_follow(client, settings):
     ])
 
     class Sequenced(FakeLLM):
-        def complete_json(self, prompt, schema, *, system=""):
+        def complete_json(self, prompt, schema, **kw):
             self.reply = next(replies)
-            return super().complete_json(prompt, schema, system=system)
+            return super().complete_json(prompt, schema, **kw)
 
     llm.set_llm(Sequenced({}))
     inbox = settings.watch_dirs[0]
@@ -108,14 +114,52 @@ def test_subject_learns_its_semester_and_earlier_files_follow(client, settings):
 
 
 def test_skip_and_unskip(client, settings):
-    make_pdf(settings.watch_dirs[0] / "keep_here.pdf", "x")
+    make_pdf(settings.watch_dirs[0] / "DBMS notes.pdf", "x")
     client.post("/api/organize/scan?wait=true")
-    doc_id = client.get("/api/organize/plan").json()[0]["id"]
-    client.post("/api/organize/skip", json={"document_ids": [doc_id]})
+    doc = client.get("/api/organize/plan").json()[0]
+    client.post("/api/organize/skip", json={"document_ids": [doc["id"]]})
     assert client.get("/api/organize/plan").json() == []
-    assert len(client.get("/api/organize/plan?status=skipped").json()) == 1
-    client.post("/api/organize/unskip", json={"document_ids": [doc_id]})
-    assert len(client.get("/api/organize/plan").json()) == 1
+    left = client.get("/api/organize/plan?status=skipped").json()
+    assert [d["left_by"] for d in left] == ["you"]
+    client.post("/api/organize/scan?wait=true")  # a later scan respects that
+    assert client.get("/api/organize/plan").json() == []
+    client.post("/api/organize/unskip", json={"document_ids": [doc["id"]]})
+    back = client.get("/api/organize/plan").json()
+    assert [d["destination"] for d in back] == [doc["destination"]]
+
+
+def test_a_file_brought_back_stays_in_the_plan(client, settings, session):
+    """Kubo left it alone and the student disagreed: the next scan doesn't argue."""
+    make_pdf(settings.watch_dirs[0] / "invoice from the print shop.pdf", "Invoice no 41")
+    client.post("/api/organize/scan?wait=true")
+    left = client.get("/api/organize/plan?status=skipped").json()
+    assert left[0]["reason"] == "looks like a bill, a receipt or a ticket"
+    client.post("/api/organize/unskip", json={"document_ids": [left[0]["id"]]})
+    doc = session.get(Document, left[0]["id"])
+    doc.sorter = 0  # as if a newer Kubo looked at everything again
+    session.add(doc)
+    session.commit()
+    client.post("/api/organize/scan?wait=true")
+    plan = client.get("/api/organize/plan").json()
+    assert [(d["filename"], d["left_by"]) for d in plan] == [(left[0]["filename"], None)]
+
+
+def test_what_kubo_learned_and_the_switch_for_the_ai(client, settings):
+    before = client.get("/api/organize/sorter").json()
+    assert before == {"learned": None, "ask_ai": True, "ai": None}
+    make_pdf(settings.watch_dirs[0] / "DBMS Module 1.pdf", "Introduction to databases")
+    client.post("/api/organize/scan?wait=true")
+    learned = client.get("/api/organize/sorter").json()["learned"]
+    assert (learned["subjects"], learned["files"], learned["courses"]) == (1, 1, 0)
+
+    from tests.test_classify import FakeLLM
+
+    fake = FakeLLM({"doc_type": "notes", "subject": "Physics", "title": "Waves"})
+    llm.set_llm(fake)
+    assert client.put("/api/organize/sorter", json={"ask_ai": False}).json()["ask_ai"] is False
+    make_pdf(settings.watch_dirs[0] / "week two.pdf", "some unclear text about waves, module 2")
+    client.post("/api/organize/scan?wait=true")
+    assert fake.prompts == []
 
 
 def test_scan_uses_llm_for_unclear_files(client, settings):

@@ -18,8 +18,7 @@ SYSTEM = platform.system()
 @router.get("/health")
 def health(request: Request) -> dict:
     settings = get_settings()
-    model = {"gemini": settings.gemini_model, "groq": settings.groq_model}.get(
-        settings.llm_provider)
+    provider, model = settings.llm_in_use
     watcher = getattr(request.app.state, "watcher", None)
     db_check = getattr(request.app.state, "db_check", None) or {"ok": True}
     system = SYSTEM
@@ -28,8 +27,9 @@ def health(request: Request) -> dict:
         "version": __version__,
         "build": frontend.build_id(),
         "system": SYSTEMS.get(system, system.lower()),
-        "llm_provider": settings.llm_provider,
+        "llm_provider": provider,
         "llm_model": model,
+        "llm_problem": settings.llm_problem,
         "ocr_available": ocr_available(),
         "ocr_install": install_hint(system),
         "watching": bool(watcher and watcher.running),

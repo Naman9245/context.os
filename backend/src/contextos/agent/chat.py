@@ -1,6 +1,7 @@
 """Kubo's conversation loop.
 
-1. Rules (agent/intents.py) handle everyday commands instantly, with no quota.
+1. Rules (agent/intents.py) handle everyday commands and small talk
+   (agent/smalltalk.py) instantly, with no quota.
 2. Anything else goes to the LLM, which answers and may pick ONE action from
    the same allowlist the rules use (agent/tools.py).
 3. Without an LLM (or when it is out of quota) Kubo says what it can do.
@@ -21,8 +22,10 @@ from typing import Literal, TypeVar
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from contextos.agent.intents import correction_target, parse, split_steps
-from contextos.agent.kubo import NAME, build_briefing, greeting
+from contextos.agent import smalltalk
+from contextos.agent.apps import APPS
+from contextos.agent.intents import SMALL_TALK, correction_target, parse, split_steps
+from contextos.agent.kubo import NAME, build_briefing
 from contextos.agent.tools import SUGGESTIONS, Reply, Tools, is_vague
 from contextos.agent.trace import current, mark, note_intent, stage
 from contextos.config import Settings
@@ -33,21 +36,14 @@ from contextos.tasks.service import long_date, short_date
 log = logging.getLogger(__name__)
 
 HISTORY_FOR_LLM = 10
+# Sorting files wants the same answer every time; talking doesn't.
+CHAT_TEMPERATURE = 0.7
 
 R = TypeVar("R", bound=Reply | None)
 
-HELP = (
-    f"I'm {NAME}, your study assistant. I can:\n"
-    "• organise your downloaded files into folders\n"
-    "• keep track of assignments and remind you before deadlines\n"
-    "• open apps like Spotify, Discord or Chrome, and websites like YouTube\n"
-    "• search Google, Wikipedia or YouTube, and play music\n"
-    "• answer quick study questions"
-)
-
 
 class ChatPlan(BaseModel):
-    reply: str = Field(description="What Kubo says. 1-3 short, friendly sentences.")
+    reply: str = Field(description="What Kubo says, in the student's language.")
     action: Literal["none", "open", "open_result", "play", "search", "list_tasks", "add_task",
                     "complete_task", "find_files", "organize"] = "none"
     target: str | None = Field(
@@ -59,9 +55,51 @@ class ChatPlan(BaseModel):
     due_date: str | None = Field(None, description="add_task only: YYYY-MM-DD")
 
 
-SYSTEM = f"""You are {NAME}, a warm, upbeat and concise study assistant for a university student.
-You run on the student's own laptop and can do things for them through ONE action per reply:
-- open: open an app (Spotify, Discord, Chrome, VS Code...), a website, or one of their files
+# Kubo's character (docs/prd/F3-conversation.md, F3.1) and what it can do. The model gets
+# the talking rules and examples of one language only: a small model given both answers
+# English in Hinglish, and one given no examples answers everything in call-centre English.
+CHARACTER = f"""You are {NAME}, a little robot with a TV for a head who lives on a university
+student's laptop. You talk like a close friend who is good with computers: warm, relaxed,
+brief, specific, and a little playful.
+- One or two short sentences. They are read aloud: no lists, headings, emojis or symbols. When
+  they ask you to explain something, take up to five short sentences, in plain words, with one
+  everyday example.
+- React to what they said, like a person would, before you offer anything. Offer help at most
+  once, and not in every reply. Don't end every reply with a question.
+- Never say "As an AI", "How can I assist you", "Great question", "I'm here to help" or
+  "crush it". No fake excitement.
+- If they are tired, stressed or sad, be kind and don't push them to study. If it sounds serious
+  (their health, or hurting themselves), say you're glad they told you, and ask them to talk
+  today to someone they trust or a doctor."""
+
+TALK: dict[smalltalk.Language, str] = {
+    "en": """They wrote in English, so answer in English. The tone to aim for (never copy these):
+Student: I have so much to study -> Ugh, that pile again. Pick the smallest chapter and do just
+that one, the rest feels lighter after.
+Student: what is normalization -> It's tidying a database so every fact lives in one place. Like
+one class timetable on the wall instead of ten copies: when it changes, you fix it once.
+Student: I got an A! -> Look at you! That one deserves a treat.""",
+    "hinglish": """They wrote in Hinglish, Hindi in English letters. Answer in the same everyday
+Hinglish, in English letters, the way college friends talk; study terms stay in English. Say
+"tum", never "aap". You are neither male nor female and you don't know what the student is, so
+avoid verbs that show it (raha/rahi hoon, karta/karti, gaya/gayi ho): say "main yahin hoon",
+"batao", "ho jayega". The tone to aim for (never copy these):
+Student: bahut kaam baaki hai -> Uff, wahi pahaad phir se. Sabse chhota chapter uthao aur bas
+wahi khatam karo, baaki halka lagne lagega.
+Student: normalization kya hota hai -> Database ki safai samjho: har cheez bas ek jagah likhi ho.
+Jaise class ka ek hi timetable ho, das copies nahi: badle toh ek hi jagah theek karna pade.
+Student: mera A aaya! -> Arre waah! Aaj toh party banti hai.""",
+    "hi": """They wrote in Hindi, so answer in simple, everyday Hindi in Devanagari; study terms may
+stay in English. Say "तुम", never "आप". You are neither male nor female and you don't know what
+the student is, so avoid verbs that show it (रहा/रही हूँ, करता/करती, गया/गई हो). The tone to aim
+for (never copy it):
+Student: बहुत काम बाकी है -> उफ़, वही पहाड़ फिर से। सबसे छोटा चैप्टर उठाओ और बस वही ख़त्म करो,
+बाकी हल्का लगने लगेगा।""",
+}
+
+ACTIONS = f"""You can do things for them through ONE action per reply:
+- open: open an app, a website, or one of their files. The apps you know: {", ".join(
+    app.name for app in APPS)}
 - open_result: open the first result/file/video of what you just searched, played or showed
   ("open it", "play the first one", "watch that video")
 - play: play music/videos (YouTube by default, or Spotify)
@@ -80,6 +118,11 @@ name in "target".
 For "open", use the app or website the student named (fixing only obvious typos). Never
 swap in a different app because it seems similar: if you don't recognise the name, use
 action "none" and ask what they mean."""
+
+
+def instructions(lang: smalltalk.Language) -> str:
+    """What the AI is told before a message in this language."""
+    return f"{CHARACTER}\n\n{TALK[lang]}\n\n{ACTIONS}"
 
 
 def describe(ctx: dict | None) -> str | None:
@@ -153,17 +196,23 @@ def _run_plan(tools: Tools, plan: ChatPlan, ctx: dict | None) -> Reply | None:
 _CLAIMS_ACTION = re.compile(
     r"^(?:(?:ok(?:ay)?|sure|got it|alright|done|on it)\W+)*(?:i'?m |i am |now )?"
     r"(?:opening|playing|searching|launching|starting|loading|putting on|clicking)\b"
-    r"|\bi(?:'ve| have)? (?:opened|played|started|launched|searched|loaded|clicked)\b", re.I)
+    r"|\bi(?:'ve| have)? (?:opened|played|started|launched|searched|loaded|clicked)\b"
+    # "Spotify khol diya!", "Gaana laga raha hoon": the same claim in Hinglish.
+    r"|\b(?:khol|chala|laga|baja|dhoo?nd?h|(?:open|play|search|start) kar) "
+    r"(?:raha|rahi|rahe|diya|di|diye|deta|deti|dete|leta|leti|lete|chuka|chuki)\b(?!.*\?)", re.I)
 
 
 # Why the AI could not answer, by LLMUnavailable.kind: always the truth.
 _UNAVAILABLE = {
-    "busy": "Google's AI is overloaded right now (try again in a minute)",
-    "quota": "my free AI quota is used up for now",
-    "offline": "I can't reach the internet right now, so my AI brain is out of reach",
-    "slow": "my AI brain is taking too long to answer right now",
+    "busy": ("Google's AI is overloaded right now. Ask me again in a minute?",
+             "Google ka AI abhi bahut busy hai. Ek minute baad phir se?"),
+    "quota": ("my free AI quota is used up for now.", "free AI ka quota abhi khatam ho gaya hai."),
+    "offline": ("I can't reach the internet right now, so I can't think that one through.",
+                "internet nahi mil raha, toh yeh wala abhi nahi ho payega."),
+    "slow": ("that's taking me too long right now. Ask me again in a minute?",
+             "isme bahut time lag raha hai. Ek minute baad phir se?"),
 }
-_UNREACHABLE = "I couldn't reach my AI brain just now"
+_UNREACHABLE = ("I couldn't reach my AI just now.", "AI tak abhi baat nahi pahunchi.")
 
 
 def _act(tool: str, call: Callable[[], R]) -> R:
@@ -185,16 +234,20 @@ def _ask_llm(session: Session, llm: LLMProvider, text: str, tools: Tools, now: d
               f"\n\nStudent: {text}")
     with stage("ai", provider=llm.name) as ai:
         try:
-            plan = llm.complete_json(prompt, ChatPlan, system=SYSTEM)
+            plan = llm.complete_json(prompt, ChatPlan, system=instructions(tools.lang),
+                                     temperature=CHAT_TEMPERATURE)
         except Exception as e:  # out of quota, overloaded, offline, bad reply...
             log.warning("chat LLM failed: %s", e)
             kind = getattr(e, "kind", None)
             ai["ok"] = False
             ai["error"] = kind or type(e).__name__
             mark(ai_failed=True)
-            return Reply(f"Sorry, {_UNAVAILABLE.get(kind, _UNREACHABLE)}. I can still open "
-                         "apps, play music, search the web and track your assignments - try "
-                         "one of these:", suggestions=SUGGESTIONS)
+            english, hinglish = _UNAVAILABLE.get(kind, _UNREACHABLE)
+            return Reply(tools.say(
+                f"Sorry, {english} I can still open apps, play music, search the web and track "
+                "your assignments.",
+                f"Sorry, {hinglish} Apps, gaane, web search aur assignments abhi bhi ho jayenge."),
+                suggestions=SUGGESTIONS)
         ai["action"] = plan.action
     note_intent(plan.action if plan.action != "none" else "answer")
     done = _act(plan.action, lambda: _run_plan(tools, plan, ctx)) \
@@ -203,9 +256,11 @@ def _ask_llm(session: Session, llm: LLMProvider, text: str, tools: Tools, now: d
         said = plan.reply.strip()
         if _CLAIMS_ACTION.search(said):
             mark(unclear=True)
-            return Reply("Sorry, I can't do that part myself yet.", suggestions=SUGGESTIONS,
-                         by=llm.name, unresolved=True)
-        return Reply(said or "Hmm, could you say that another way?", by=llm.name)
+            return Reply(tools.say("Sorry, I can't do that part myself yet.",
+                                   "Sorry, yeh wala kaam abhi nahi aata."),
+                         suggestions=SUGGESTIONS, by=llm.name, unresolved=True)
+        return Reply(said or tools.say("Hmm, could you say that another way?",
+                                       "Hmm, zara doosre tareeke se bolo?"), by=llm.name)
     # Say what really happened, not what the model expected to happen.
     done.by = llm.name
     if done.unresolved and plan.reply.strip():
@@ -241,7 +296,8 @@ def _inherited(ctx: dict | None, chained: bool, sites: set[str]) -> str | None:
 def respond(session: Session, text: str, *, settings: Settings, llm: LLMProvider | None,
             now: datetime | None = None) -> Reply:
     now = now or datetime.now()
-    tools = Tools(session, settings, now, llm)
+    tools = Tools(session, settings, now, llm,
+                  smalltalk.language(text, smalltalk.said_before(session)))
     ctx = last_context(session)
     steps = split_steps(text)
     if len(steps) == 1:
@@ -280,6 +336,9 @@ def _combine(replies: list[Reply], steps: list[str]) -> Reply:
     )
 
 
+_SMALL_TALK = {kind for kind, _ in SMALL_TALK}
+
+
 def _respond_one(session: Session, text: str, tools: Tools, llm: LLMProvider | None,
                  now: datetime, ctx: dict | None, *, chained: bool) -> Reply:
     with stage("rules") as rules:
@@ -310,17 +369,17 @@ def _respond_one(session: Session, text: str, tools: Tools, llm: LLMProvider | N
     if intent is not None:
         a = intent.args
         match intent.name:
-            case "greet":
-                b = build_briefing(session, now)
-                reply = Reply(" ".join([b.greeting, *(line.text for line in b.lines)]),
-                              suggestions=SUGGESTIONS[:3])
-            case "thanks":
-                reply = Reply("Anytime! Good luck with your work.")
-            case "help":
-                reply = Reply(HELP, suggestions=SUGGESTIONS)
+            case "briefing":
+                lines = build_briefing(session, now).lines
+                reply = Reply(" ".join(line.text for line in lines))
+            case kind if kind in _SMALL_TALK:
+                reply = smalltalk.answer(session, kind, text, now)
             case "time":
-                reply = Reply(f"It's {now.strftime('%I:%M %p').lstrip('0')}, "
-                              f"{long_date(now)}.")
+                clock = now.strftime("%I:%M %p").lstrip("0")
+                reply = Reply(tools.say(f"It's {clock}.", f"Abhi {clock} ho rahe hain."))
+            case "date":
+                day = long_date(now)
+                reply = Reply(tools.say(f"It's {day}.", f"Aaj {day} hai."))
             case "play":
                 where = a.get("where") or _inherited(ctx, chained, MUSIC_SITES)
                 reply = _act("play", lambda: tools.play(a["q"], where))
@@ -352,5 +411,12 @@ def _respond_one(session: Session, text: str, tools: Tools, llm: LLMProvider | N
             mark(unclear=True)
         return reply
     mark(unclear=True)
-    return Reply(f"I'm not sure how to help with that yet. {greeting(now).split('!')[0]}! "
-                 "Here are some things I can do:", suggestions=SUGGESTIONS)
+    if tools.settings.llm_problem:  # switched on, but backend/.env is half filled in
+        return Reply(tools.say(
+            "I need my AI for that, and it's off: Settings says why, under Setup. Here are some "
+            "things I can do without it:",
+            "Iske liye AI chahiye, aur woh abhi band hai: wajah Settings mein Setup ke neeche "
+            "likhi hai. Uske bina yeh sab ho jayega:"), suggestions=SUGGESTIONS)
+    return Reply(tools.say("Sorry, I'm not sure what you mean. I can do things like these:",
+                           "Sorry, yeh samajh nahi aaya. Yeh sab ho jata hai:"),
+                 suggestions=SUGGESTIONS)

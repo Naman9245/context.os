@@ -83,16 +83,16 @@ def test_a_turn_out_of_time_starts_no_ai_request(client, session, settings):
     provider, _ = make_gemini(lambda r: calls.append(1) or gemini_reply("{}"))
     llm.set_llm(provider)
     text = send(client, "explain deadlocks to me").json()["reply"]["text"]
-    assert "taking too long" in text
+    assert "taking me too long" in text
     assert calls == []
     assert session.exec(select(Event)).one().outcome == "failed"
 
 
 def test_stop_ends_the_turn_and_keeps_nothing_but_the_event(client, session):
     class StopsWhileThinking(FakeLLM):
-        def complete_json(self, prompt, schema, *, system=""):
+        def complete_json(self, prompt, schema, **kw):
             trace.cancel("turn-1")  # the student presses Stop while the AI thinks
-            return super().complete_json(prompt, schema, system=system)
+            return super().complete_json(prompt, schema, **kw)
 
     llm.set_llm(StopsWhileThinking({"reply": "Opening YouTube", "action": "open",
                                     "target": "youtube"}))

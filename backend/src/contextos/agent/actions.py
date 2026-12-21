@@ -25,7 +25,7 @@ import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from contextos.agent.apps import App, installed_command
+from contextos.agent.apps import App, installed_command, installed_shortcut
 
 # How long to watch a fresh launch for an immediate failure (bad install,
 # missing display...). Real apps that start fine are still "active" by then.
@@ -143,6 +143,13 @@ def launch_app(app: App) -> str:
     if command:
         _spawn([command])
         return "app"
+    shortcut = installed_shortcut(app)
+    if shortcut:
+        try:
+            _open_with_system(shortcut)
+            return "app"
+        except OSError:
+            pass  # left behind by an uninstall: Windows refused it
     if app.web:
         open_url(app.web)
         return "web"

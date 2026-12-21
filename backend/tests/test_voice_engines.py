@@ -116,6 +116,17 @@ def test_a_download_is_checked_and_marked_ready(tmp_path, server):
     assert d.path("test-model") == folder
 
 
+def test_asking_again_changes_nothing(tmp_path, server):
+    """While it downloads, and once it is there. (Both waited for ever once.)"""
+    d = make(tmp_path, server)
+    server.slow = True
+    d.start("test-model")
+    assert d.start("test-model")["state"] == "downloading"
+    assert d.wait("test-model")["state"] == "ready"
+    assert d.start("test-model")["state"] == "ready"
+    assert len([1 for url, _ in server.requests if url.endswith("a.bin")]) == 1
+
+
 def test_a_dropped_download_resumes_where_it_stopped(tmp_path, server):
     d = make(tmp_path, server)
     server.drop_after = 100_000
@@ -348,11 +359,17 @@ def test_kokoro_adapter(tmp_path, monkeypatch):
 
     made = []
 
+    class Tokenizer:
+        def phonemize(self, text, lang="en-us"):
+            return {"notes खोलो।": "(en)nˈəʊts(hi) kʰˈoːloː.", "Hi.": "hˈaɪ."}[text]
+
     class Kokoro:
         def __init__(self, model_path, voices_path):
             made.append((model_path, voices_path))
+            self.tokenizer = Tokenizer()
 
-        def create(self, text, voice, speed=1.0, lang="en-us"):
+        def create(self, text, voice, speed=1.0, lang="en-us", is_phonemes=False):
+            assert is_phonemes
             made.append((text, voice, speed, lang))
             return np.zeros(240, dtype=np.float32), 24000
 
@@ -362,13 +379,14 @@ def test_kokoro_adapter(tmp_path, monkeypatch):
     alpha = next(v for v in VOICES if v.id == "kokoro:hf_alpha")
     heart = next(v for v in VOICES if v.id == "kokoro:af_heart")
     assert engine.problem(alpha) is None
-    pcm, rate = next(engine.synthesize("हाँ।", alpha, 1.0))
+    pcm, rate = next(engine.synthesize("notes खोलो।", alpha, 1.0))
     next(engine.synthesize("Hi.", heart, 1.1))
     assert rate == 24000 and len(pcm) == 480
     folder = tmp_path / "models" / "kokoro-small"
     assert made[0] == (str(folder / "model.onnx"), str(folder / "voices.bin"))
-    assert made[1] == ("हाँ।", "hf_alpha", 1.0, "hi")
-    assert made[2] == ("Hi.", "af_heart", 1.1, "en-us")
+    # The marks espeak puts around English words are never said ("en notes hi kholo").
+    assert made[1] == ("nˈəʊts kʰˈoːloː.", "hf_alpha", 1.0, "hi")
+    assert made[2] == ("hˈaɪ.", "af_heart", 1.1, "en-us")
     assert len([m for m in made if len(m) == 2]) == 1  # one model, shared by its voices
 
 

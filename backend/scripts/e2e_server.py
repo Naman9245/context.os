@@ -4,11 +4,13 @@ things out without touching your real folders.
     .venv/bin/python scripts/e2e_server.py [PORT]
 
 Each start makes a new folder in the system's temp folder with messy demo
-downloads (make_demo_files.py), an empty library and its own database with
-the demo's four subjects, then serves the built app (frontend/dist) on PORT
-(default 8765) with the AI off, no reminders and no folder watching. Nothing
-it is asked to open really opens. Your ~/.contextos and ~/Downloads are never
-read or written. The folder is left behind for a look afterwards.
+downloads and a study folder (make_demo_files.py), an empty library and its
+own database with the demo's four subjects, then serves the built app
+(frontend/dist) on PORT (default 8765) with the AI off, no reminders and no
+folder watching. Nothing it is asked to open really opens. Your ~/.contextos
+and your own folders are never read or written: when it looks for study
+folders to suggest, "home" is that same temporary folder. It is left behind
+for a look afterwards.
 """
 
 from __future__ import annotations
@@ -30,8 +32,10 @@ def main(argv: list[str]) -> None:
 
     sys.path.insert(0, str(HERE))
     from make_demo_files import main as make_demo_files
+    from make_demo_files import study_folder
 
     make_demo_files(downloads)
+    study_folder(root / "Documents" / "sem 5")
     os.environ.update(
         DATA_DIR=str(data), LIBRARY_ROOT=str(library), WATCH_DIRS=str(downloads),
         WATCH_ENABLED="false", REMINDERS_ENABLED="false", LLM_PROVIDER="none",
@@ -45,6 +49,9 @@ def main(argv: list[str]) -> None:
     # backend/.env may hold real folders and keys: these settings never read it.
     settings = Settings(_env_file=None)
     set_settings(settings)
+    from contextos.ingest import folders
+
+    folders._home = lambda: root
     add_subjects()
     # A test voice and test ears next to the real ones, so the voice lab and the
     # voice settings can be tried end to end with no model and no mic. A model

@@ -25,8 +25,10 @@ class DocType(StrEnum):
     assignment = "assignment"
     question_paper = "question_paper"
     lab = "lab"
+    project = "project"  # a mini or major project: its report, its screenshots
     syllabus = "syllabus"
     notice = "notice"
+    research = "research"  # a published paper, not a question paper
     other = "other"
 
 
@@ -34,7 +36,7 @@ class DocStatus(StrEnum):
     new = "new"  # scanned, not yet classified
     planned = "planned"  # classified, has a proposed destination
     organized = "organized"  # moved into the library
-    skipped = "skipped"  # user chose to leave it where it is
+    skipped = "skipped"  # stays where it is: the user, or Kubo (left_by_kubo), left it
 
 
 class TaskSource(StrEnum):
@@ -91,14 +93,54 @@ class Document(SQLModel, table=True):
     confidence: float = 0.0
     # How the text was read: pdf | ocr | ocr_unavailable | docx | pptx | image | none
     extraction: str | None = None
-    # Who decided subject/type: "rules" or the LLM provider's name.
+    # Who decided subject/type: "rules" (Kubo's own sorter), the LLM provider's name, or "you".
     classified_by: str | None = None
+    # Why it is sorted there, or left where it is: "the code BCS403 in its name".
+    reason: str | None = None
+    solved: bool = False  # an answered assignment: Kubo doesn't ask when it is due
+    # Kubo had left it alone and the student brought it back: it stays in the plan.
+    wanted: bool = False
+    # Which version of the sorter looked at it last. An older or stale one (0) is looked
+    # at again by the next scan while the file still waits in the plan.
+    sorter: int = 0
     text_snippet: str = ""
     planned_path: str | None = None
     error: str | None = None
     status: DocStatus = DocStatus.new
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+    @property
+    def left_by_kubo(self) -> bool:
+        """Kubo left it where it is. It gives such a file no place in the library; one the
+        student left keeps the place it was offered."""
+        return self.status == DocStatus.skipped and self.planned_path is None
+
+
+class DocWords(SQLModel, table=True):
+    """The words of one file, so Kubo can learn what each subject's files are about.
+
+    Kept apart from Document, which the scans read whole.
+    """
+
+    document_id: int = Field(primary_key=True, foreign_key="document.id")
+    # The file says its subject itself (a code, its name): sure enough to learn from.
+    direct: bool = False
+    words: dict[str, int] = Field(default_factory=dict, sa_column=Column(JSON))
+    # What was read of it, while it waits in the plan: when Kubo learns something new it
+    # looks at the file again without reading it again. Emptied once the file is moved.
+    kept: dict | None = Field(default=None, sa_column=Column(JSON))
+
+
+class Course(SQLModel, table=True):
+    """A course found in one of the student's syllabus files: "BCS303" is Operating
+    Systems, taught in Sem 3. It only becomes a Subject once a file belongs to it."""
+
+    code: str = Field(primary_key=True)
+    name: str
+    semester: str | None = None
+    words: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    document_id: int | None = Field(default=None, foreign_key="document.id")
 
 
 class MoveLog(SQLModel, table=True):

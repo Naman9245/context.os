@@ -8,8 +8,8 @@ import time
 import pytest
 from sqlmodel import Session, select
 
-from contextos.agent import actions
-from contextos.models import ChatMessage, Event
+from contextos.agent import actions, tools
+from contextos.models import ChatMessage, Event, Task
 from contextos.talk import privacy
 from contextos.talk.harness import Harness, pieces
 from contextos.talk.prefs import TalkPrefs
@@ -423,6 +423,33 @@ def test_no_internet_rules_commands_still_work(ears, engine):
     result = run(scenario())
     assert result["phase"] == "done"
     assert "due" in result["reply"]["text"].lower() or "nothing" in result["reply"]["text"].lower()
+
+
+@pytest.mark.parametrize("phrase, reply, launched", [
+    ("YouTube pe lofi chalao", "YouTube pe “lofi” khul raha hai. Jo pasand ho, chala lo.",
+     ["https://www.youtube.com/results?search_query=lofi"]),
+    ("aaj kya due hai", "Aaj kuch due nahi hai. Badhiya!", []),
+    ("calculator kholo", "Calculator khul raha hai!", ["/usr/bin/calculator"]),
+])
+def test_f2s_own_phrases_work_from_the_orb_without_the_ai(
+        ears, engine, monkeypatch, phrase, reply, launched):
+    """The three commands of F2's "Done when" (docs/prd/F2-anywhere.md), as Kubo hears them."""
+    log: list[str] = []
+    for module in (actions, tools):
+        monkeypatch.setattr(module, "installed_command", lambda app: f"/usr/bin/{app.key}")
+    monkeypatch.setattr(actions, "_spawn", lambda argv: log.append(" ".join(argv)))
+    monkeypatch.setattr(actions, "_open_with_system", log.append)
+    ears.replies = [phrase]
+
+    async def scenario():
+        async with Harness(manager()) as h:
+            return await h.say(command())
+
+    result = run(scenario())
+    assert (result["phase"], result["reply"]["text"]) == ("done", reply)
+    assert log == launched
+    with Session(engine) as session:
+        assert session.exec(select(Task)).all() == []
 
 
 def test_a_failing_turn_says_so_with_an_error_id_and_the_next_works(ears, engine):

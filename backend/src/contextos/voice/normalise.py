@@ -23,6 +23,8 @@ import re
 from collections.abc import Callable, Mapping
 from datetime import date
 
+from contextos.voice.hindi import by_letters, plural, verb_forms
+
 # -- numbers -------------------------------------------------------------------
 
 _ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen "
@@ -139,7 +141,7 @@ _ABBREVIATIONS: list[_Rule] = [
     (re.compile(r"\be\.g\.(?=\s|$|,)", re.I), "for example"),
     (re.compile(r"\bi\.e\.(?=\s|$|,)", re.I), "that is"),
     (re.compile(r"\betc\b\.?", re.I), "etcetera"),
-    (re.compile(r"\bvs\.?(?=\s)", re.I), "versus"),
+    (re.compile(r"\bvs\.?(?=\s)(?!\s+code\b)", re.I), "versus"),  # but "VS Code" is an app
     (re.compile(r"\bw\.r\.t\.?(?=\s|$)", re.I), "with respect to"),
     (re.compile(r"\bapprox\.(?=\s)", re.I), "about"),
     (re.compile(r"\bDr\.(?=\s)"), "Doctor"),
@@ -475,28 +477,177 @@ HINDI_WORDS: dict[str, str] = {
     "cheez": "चीज़", "baat": "बात", "gaana": "गाना", "gaane": "गाने", "padhai": "पढ़ाई",
     "ek": "एक", "baar": "बार", "naam": "नाम", "matlab": "मतलब", "samay": "समय",
     "waqt": "वक़्त", "chhutti": "छुट्टी", "pakka": "पक्का", "bilkul": "बिल्कुल",
+    # What Kubo itself says when it answers in Hinglish.
+    "hoon": "हूँ", "hun": "हूँ", "hu": "हूँ", "tu": "तू", "tujhe": "तुझे", "tera": "तेरा",
+    "teri": "तेरी", "tere": "तेरे", "tumhari": "तुम्हारी", "tumhare": "तुम्हारे", "tumse": "तुमसे",
+    "tumne": "तुमने", "maine": "मैंने", "hamara": "हमारा", "hamari": "हमारी", "hamare": "हमारे",
+    "humne": "हमने", "aapki": "आपकी", "aapke": "आपके", "aapne": "आपने", "uska": "उसका",
+    "uski": "उसकी", "uske": "उसके", "unka": "उनका", "unki": "उनकी", "unke": "उनके", "iska": "इसका",
+    "iski": "इसकी", "iske": "इसके", "isme": "इसमें", "ismein": "इसमें", "usme": "उसमें",
+    "usmein": "उसमें", "inme": "इनमें", "inmein": "इनमें", "usse": "उससे", "jisme": "जिसमें",
+    "jiska": "जिसका", "khud": "ख़ुद", "kisi": "किसी", "kisko": "किसको", "kiska": "किसका",
+    "kiski": "किसकी", "kiske": "किसके", "kaunsa": "कौनसा", "konsa": "कौनसा", "kaunsi": "कौनसी",
+    "kaunse": "कौनसे", "dono": "दोनों", "sabko": "सबको", "dusra": "दूसरा", "doosra": "दूसरा",
+    "dusri": "दूसरी", "doosri": "दूसरी", "dusre": "दूसरे", "pehla": "पहला", "pehli": "पहली",
+    "agla": "अगला", "agli": "अगली", "agle": "अगले", "pichla": "पिछला", "pichli": "पिछली",
+    "pichle": "पिछले", "hona": "होना", "hone": "होने", "hota": "होता", "hoti": "होती",
+    "hote": "होते", "hokar": "होकर", "karta": "करता", "karti": "करती", "karte": "करते",
+    "karne": "करने", "karni": "करनी", "karein": "करें", "karen": "करें", "karenge": "करेंगे",
+    "karega": "करेगा", "karegi": "करेगी", "karoge": "करोगे", "jana": "जाना", "jaana": "जाना",
+    "jane": "जाने", "jaane": "जाने", "jata": "जाता", "jaata": "जाता", "jati": "जाती",
+    "jaati": "जाती", "jate": "जाते", "jaate": "जाते", "jaye": "जाए", "jayega": "जाएगा",
+    "jaayega": "जाएगा", "jayegi": "जाएगी", "jaayegi": "जाएगी", "jayenge": "जाएंगे", "aana": "आना",
+    "aane": "आने", "aata": "आता", "aati": "आती", "aate": "आते", "aaya": "आया", "aayi": "आई",
+    "aaye": "आए", "aayega": "आएगा", "aayegi": "आएगी", "aa": "आ", "le": "ले", "lo": "लो",
+    "li": "ली", "liya": "लिया", "liye": "लिए", "lena": "लेना", "lene": "लेने", "leta": "लेता",
+    "leti": "लेती", "lete": "लेते", "lekar": "लेकर", "di": "दी", "dene": "देने", "deta": "देता",
+    "deti": "देती", "dete": "देते", "denge": "देंगे", "laga": "लगा", "lagi": "लगी",
+    "lagta": "लगता", "lagti": "लगती", "lagte": "लगते", "chal": "चल", "chalta": "चलता",
+    "chalti": "चलती", "chalte": "चलते", "chalega": "चलेगा", "chalna": "चलना", "rakhna": "रखना",
+    "raho": "रहो", "rehna": "रहना", "rehta": "रहता", "rehti": "रहती", "rehte": "रहते",
+    "rahega": "रहेगा", "rahegi": "रहेगी", "bolna": "बोलना", "bolte": "बोलते", "batana": "बताना",
+    "bataya": "बताया", "sun": "सुन", "suna": "सुना", "sunao": "सुनाओ", "sunna": "सुनना",
+    "dekha": "देखा", "dekhi": "देखी", "dekhna": "देखना", "dekhte": "देखते", "padha": "पढ़ा",
+    "padhna": "पढ़ना", "padhne": "पढ़ने", "padhte": "पढ़ते", "likha": "लिखा", "likhna": "लिखना",
+    "samajh": "समझ", "samjho": "समझो", "samajhna": "समझना", "soch": "सोच", "socho": "सोचो",
+    "sochna": "सोचना", "seekh": "सीख", "seekho": "सीखो", "seekhna": "सीखना", "pucho": "पूछो",
+    "poocho": "पूछो", "puchho": "पूछो", "poochho": "पूछो", "puchna": "पूछना", "poochna": "पूछना",
+    "milna": "मिलना", "milta": "मिलता", "milti": "मिलती", "milte": "मिलते", "milega": "मिलेगा",
+    "milegi": "मिलेगी", "milenge": "मिलेंगे", "milo": "मिलो", "khelo": "खेलो", "khelna": "खेलना",
+    "khana": "खाना", "khaya": "खाया", "khao": "खाओ", "piyo": "पियो", "so": "सो", "sona": "सोना",
+    "utho": "उठो", "uthna": "उठना", "bhool": "भूल", "bhul": "भूल", "banao": "बनाओ", "bana": "बना",
+    "dhundna": "ढूंढना", "dhoondhna": "ढूंढना", "kholne": "खोलने", "chalane": "चलाने",
+    "khatam": "ख़त्म", "khatm": "ख़त्म", "shuru": "शुरू", "madad": "मदद", "koshish": "कोशिश",
+    "nikal": "निकल", "jaag": "जाग", "thak": "थक", "thaka": "थका", "thaki": "थकी", "thake": "थके",
+    "ghabrao": "घबराओ", "dijiye": "दीजिए", "kijiye": "कीजिए", "bataiye": "बताइए",
+    "chaliye": "चलिए", "badhiya": "बढ़िया", "badiya": "बढ़िया", "mast": "मस्त", "ekdum": "एकदम",
+    "ekdam": "एकदम", "haal": "हाल", "khaas": "ख़ास", "khas": "ख़ास", "chhota": "छोटा",
+    "chota": "छोटा", "chhoti": "छोटी", "choti": "छोटी", "chhote": "छोटे", "bada": "बड़ा",
+    "badi": "बड़ी", "bade": "बड़े", "naya": "नया", "nayi": "नई", "naye": "नए", "purana": "पुराना",
+    "purani": "पुरानी", "purane": "पुराने", "lamba": "लंबा", "lambi": "लंबी", "lambe": "लंबे",
+    "poora": "पूरा", "pura": "पूरा", "poori": "पूरी", "puri": "पूरी", "mushkil": "मुश्किल",
+    "aasan": "आसान", "asaan": "आसान", "aasaan": "आसान", "zaroor": "ज़रूर", "jaroor": "ज़रूर",
+    "zarur": "ज़रूर", "zaroori": "ज़रूरी", "jaruri": "ज़रूरी", "zaruri": "ज़रूरी",
+    "shayad": "शायद", "sach": "सच", "waise": "वैसे", "vaise": "वैसे", "jaise": "जैसे",
+    "jaisa": "जैसा", "jaisi": "जैसी", "aise": "ऐसे", "aisa": "ऐसा", "aisi": "ऐसी", "itna": "इतना",
+    "itni": "इतनी", "itne": "इतने", "jitna": "जितना", "kabhi": "कभी", "hamesha": "हमेशा",
+    "roz": "रोज़", "tabhi": "तभी", "yahan": "यहाँ", "yaha": "यहाँ", "wahan": "वहाँ",
+    "waha": "वहाँ", "vahan": "वहाँ", "yahin": "यहीं", "yahi": "यही", "wahi": "वही",
+    "wahin": "वहीं", "kahin": "कहीं", "idhar": "इधर", "udhar": "उधर", "saath": "साथ",
+    "sath": "साथ", "bina": "बिना", "wajah": "वजह", "kyunki": "क्योंकि", "kyuki": "क्योंकि",
+    "isliye": "इसलिए", "agar": "अगर", "magar": "मगर", "warna": "वरना", "varna": "वरना",
+    "taaki": "ताकि", "mat": "मत", "ne": "ने", "bhai": "भाई", "behen": "बहन", "dost": "दोस्त",
+    "doston": "दोस्तों", "ghar": "घर", "paisa": "पैसा", "paise": "पैसे", "sawal": "सवाल",
+    "sawaal": "सवाल", "jawab": "जवाब", "jawaab": "जवाब", "kitab": "किताब", "kitaab": "किताब",
+    "dimag": "दिमाग", "dimaag": "दिमाग", "dil": "दिल", "neend": "नींद", "aaram": "आराम",
+    "araam": "आराम", "khayal": "ख़याल", "khyal": "ख़याल", "dhyan": "ध्यान", "dhyaan": "ध्यान",
+    "mehnat": "मेहनत", "himmat": "हिम्मत", "taiyari": "तैयारी", "tayyari": "तैयारी",
+    "taiyaar": "तैयार", "taiyar": "तैयार", "tayyar": "तैयार", "khush": "ख़ुश", "maza": "मज़ा",
+    "mazaa": "मज़ा", "mazedaar": "मज़ेदार", "pareshan": "परेशान", "chinta": "चिंता",
+    "fikar": "फ़िकर", "fikr": "फ़िक्र", "dar": "डर", "akela": "अकेला", "duniya": "दुनिया",
+    "zindagi": "ज़िंदगी", "chai": "चाय", "paani": "पानी", "pani": "पानी", "tareekh": "तारीख",
+    "tarikh": "तारीख", "arey": "अरे", "arrey": "अरे", "oye": "ओए", "teen": "तीन", "chaar": "चार",
+    "paanch": "पाँच", "panch": "पाँच", "saat": "सात", "aath": "आठ", "nau": "नौ",
+    # Everyday words around them. Verbs come from voice/hindi.py.
+    "aadha": "आधा", "aadhe": "आधे", "aadhi": "आधी", "aajkal": "आजकल", "aakhir": "आख़िर",
+    "aakhri": "आख़िरी", "aakhiri": "आख़िरी", "akhri": "आख़िरी", "aam": "आम", "aankh": "आँख",
+    "aankhein": "आँखें", "aankhen": "आँखें", "aasani": "आसानी", "aawaz": "आवाज़", "achhe": "अच्छे",
+    "acche": "अच्छे", "ache": "अच्छे", "aksar": "अक्सर", "alag": "अलग", "andhera": "अंधेरा",
+    "antar": "अंतर", "asal": "असल", "asar": "असर", "asli": "असली", "awaaz": "आवाज़",
+    "awaz": "आवाज़", "baaki": "बाकी", "baki": "बाकी", "baare": "बारे", "baarish": "बारिश",
+    "barish": "बारिश", "baccha": "बच्चा", "bachcha": "बच्चा", "bacche": "बच्चे", "bachche": "बच्चे",
+    "badhai": "बधाई", "balki": "बल्कि", "barabar": "बराबर", "bees": "बीस", "behtar": "बेहतर",
+    "bhaiya": "भैया", "bhaari": "भारी", "bharosa": "भरोसा", "bhookh": "भूख", "bhukh": "भूख",
+    "bukhar": "बुख़ार", "cheezein": "चीज़ें", "cheezen": "चीज़ें", "cheezon": "चीज़ों", "chhe": "छह",
+    "chuka": "चुका", "chuke": "चुके", "chuki": "चुकी", "chup": "चुप", "dabba": "डिब्बा",
+    "dabbe": "डिब्बे", "dard": "दर्द", "das": "दस", "dhai": "ढाई", "dheere": "धीरे", "dhire": "धीरे",
+    "dher": "ढेर", "didi": "दीदी", "dinon": "दिनों", "dobara": "दोबारा", "doon": "दूँ",
+    "dega": "देगा", "degi": "देगी", "doge": "दोगे", "dunga": "दूँगा", "doonga": "दूँगा",
+    "dungi": "दूँगी", "doongi": "दूँगी", "doosre": "दूसरे", "darr": "डर", "dur": "दूर",
+    "farak": "फ़र्क", "fark": "फ़र्क", "fatafat": "फटाफट", "filhaal": "फ़िलहाल", "filhal": "फ़िलहाल",
+    "galti": "गलती", "garam": "गरम", "garmi": "गर्मी", "gehra": "गहरा", "gehre": "गहरे",
+    "gehri": "गहरी", "ghanton": "घंटों", "hal": "हल", "halanki": "हालाँकि", "halka": "हल्का",
+    "halke": "हल्के", "halki": "हल्की", "har": "हर", "hazaar": "हज़ार", "hazar": "हज़ार",
+    "hissa": "हिस्सा", "hisse": "हिस्से", "hoge": "होगे", "hoke": "होके", "intezaar": "इंतज़ार",
+    "intezar": "इंतज़ार", "intazaar": "इंतज़ार", "intzaar": "इंतज़ार", "jaankari": "जानकारी",
+    "jankari": "जानकारी", "jabki": "जबकि", "jagah": "जगह", "jai": "जय", "jama": "जमा",
+    "janna": "जानना", "janta": "जानता", "jante": "जानते", "janti": "जानती", "jara": "ज़रा",
+    "jarurat": "ज़रूरत", "josh": "जोश", "kaafi": "काफ़ी", "kafi": "काफ़ी", "kaaran": "कारण",
+    "kahani": "कहानी", "kahi": "कहीं", "kamaal": "कमाल", "kamal": "कमाल", "kareeb": "करीब",
+    "khaali": "ख़ाली", "khali": "ख़ाली", "khaaskar": "ख़ासकर", "khoob": "ख़ूब", "khushi": "ख़ुशी",
+    "kismat": "किस्मत", "lagbhag": "लगभग", "lega": "लेगा", "legi": "लेगी", "lenge": "लेंगे",
+    "loge": "लोगे", "logon": "लोगों", "lunga": "लूँगा", "loonga": "लूँगा", "lungi": "लूँगी",
+    "loongi": "लूँगी", "maa": "माँ", "maaf": "माफ़", "mann": "मन", "mausam": "मौसम", "nashta": "नाश्ता",
+    "pachaas": "पचास", "pachas": "पचास", "pachees": "पच्चीस", "pachis": "पच्चीस", "panna": "पन्ना",
+    "panne": "पन्ने", "pareshani": "परेशानी", "pasand": "पसंद", "pata": "पता", "peena": "पीना",
+    "peete": "पीते", "phulka": "फुल्का", "raasta": "रास्ता", "rasta": "रास्ता", "ratta": "रट्टा",
+    "rona": "रोना", "rone": "रोने", "roshni": "रोशनी", "saans": "साँस", "saara": "सारा",
+    "saare": "सारे", "saari": "सारी", "sare": "सारे", "sau": "सौ", "sardi": "सर्दी", "seedha": "सीधा",
+    "seedhe": "सीधे", "seedhi": "सीधी", "sehat": "सेहत", "shabash": "शाबाश", "shabaash": "शाबाश",
+    "shandaar": "शानदार", "shaandaar": "शानदार", "sone": "सोने", "sote": "सोते", "soya": "सोया",
+    "soye": "सोए", "taaza": "ताज़ा", "taaze": "ताज़े", "tarah": "तरह", "tareeka": "तरीका",
+    "tareeke": "तरीके", "tarika": "तरीका", "tarike": "तरीके", "tees": "तीस", "thakaan": "थकान",
+    "thakan": "थकान", "thand": "ठंड", "thanda": "ठंडा", "thandi": "ठंडी", "tukda": "टुकड़ा",
+    "tukde": "टुकड़े", "tukdon": "टुकड़ों", "turant": "तुरंत", "udaharan": "उदाहरण", "ulta": "उल्टा",
+    "umeed": "उम्मीद", "ummeed": "उम्मीद", "utna": "उतना", "utne": "उतने", "utni": "उतनी",
+    "waah": "वाह", "wah": "वाह", "walon": "वालों",
+    "wapas": "वापस", "vapas": "वापस", "zabardast": "ज़बरदस्त", "zara": "ज़रा", "zaroorat": "ज़रूरत",
+    "zarurat": "ज़रूरत", "zyadatar": "ज़्यादातर", "jyadatar": "ज़्यादातर", "somvaar": "सोमवार",
+    "somwar": "सोमवार", "mangalvaar": "मंगलवार", "mangalwar": "मंगलवार", "budhvaar": "बुधवार",
+    "budhwar": "बुधवार", "guruvaar": "गुरुवार", "guruwar": "गुरुवार", "shukravaar": "शुक्रवार",
+    "shukrawar": "शुक्रवार", "shanivaar": "शनिवार", "shaniwar": "शनिवार", "ravivaar": "रविवार",
+    "raviwar": "रविवार", "itwaar": "इतवार", "itwar": "इतवार",
 }
+_LISTED = dict(HINDI_WORDS)
+for _typed, _written in verb_forms().items():
+    HINDI_WORDS.setdefault(_typed, _written)
 # Also English words, names or too short to tell: they count only next to clear Hindi.
 _AMBIGUOUS = {"main", "is", "us", "to", "me", "do", "ja", "de", "na", "ab", "kam", "band",
               "din", "par", "jab", "ho", "ye", "wo", "vo", "han", "bol", "dekh", "der", "ya",
-              "hum", "mila", "mile", "sham", "matlab", "jo", "koi"}
-_STRONG = set(HINDI_WORDS) - _AMBIGUOUS
+              "hum", "mila", "mile", "sham", "matlab", "jo", "koi",
+              "hun", "hu", "tu", "aa", "le", "lo", "li", "di", "ne", "so", "sun", "mat", "mast",
+              "teen", "dar", "dil", "bina", "chai", "bana", "milo", "maza", "khas", "karen",
+              "jane", "laga", "puri", "pani", "nau", "khush", "bade", "badi", "tera",
+              "ache", "banana", "bees", "chup", "das", "didi", "doge", "dur", "garam", "hal",
+              "har", "jai", "jama", "jara", "josh", "kamal", "khushi", "loge", "lungi", "mann",
+              "pata", "rona", "roshni", "sare", "sau", "tees", "wah", "zara"}
+_STRONG = {w for w in HINDI_WORDS if w in _LISTED or len(w) >= 6} - _AMBIGUOUS
 _LATIN_WORD = re.compile(r"[A-Za-z]+")
+# Two words English spells the same: "sab log" is people, "jab ... tab" is then.
+_PEOPLE = re.compile(r"\b(hum|tum|aap|sab|kuch|kai|do|woh|wo|yeh|ye|bahut|saare|jo|baaki) log\b",
+                     re.I)
+_THEN = re.compile(r"\btab\b(?=.*\bjab\b| (?:tak|bhi|hi)\b)", re.I)
+_WHEN_THEN = re.compile(r"(\bjab\b.*)\btab\b", re.I)
+# "pata" is "known" ("pata nahi"), but after a verb it is "able to" ("nahi kar pata").
+_ABLE = re.compile(r"\b(aa|badh|bol|chal|de|dekh|ho|ja|kar|le|likh|mil|padh|rakh|samajh|so|sun|"
+                   r"uth) pata\b", re.I)
+# "tumhara hi wait tha": "only", not a hello. A hello starts its sentence.
+_ONLY = re.compile(r"(?<=[a-zऀ-ॿ] )hi\b")
+# Said "Koo-bo"; English voices read "Kubo" as "Kyoo-bo".
+_OWN_NAME = re.compile(r"\bkubo\b", re.I)
 
 
 def is_hinglish(text: str) -> bool:
-    """True when the text is Hindi in Latin letters ("DBMS ke notes kholo"),
-    not English with a stray Hindi-looking word."""
+    """True when the text is Hindi in Latin letters ("DBMS ke notes kholo", "Thank you,
+    yaar!"), not English with a stray Hindi-looking word."""
     words = [w.lower() for w in _LATIN_WORD.findall(text)]
     strong = sum(w in _STRONG for w in words)
     known = sum(w in HINDI_WORDS for w in words)
-    return strong >= 2 or (strong >= 1 and known >= max(2, 0.3 * len(words)))
+    return strong >= 2 or (strong == 1 and (len(words) <= 3 or
+                                            known >= max(2, 0.3 * len(words))))
 
 
 def to_devanagari(text: str) -> str:
     """"Haan, ho gaya! DBMS ke notes khol diye." -> "हाँ, हो गया! DBMS के notes खोल दिए.":
     the Hindi words in Devanagari for a Hindi voice, the English ones as written."""
-    return _LATIN_WORD.sub(lambda m: HINDI_WORDS.get(m[0].lower(), m[0]), text)
+    def written(m: re.Match[str]) -> str:
+        return (HINDI_WORDS.get(m[0].lower()) or plural(m[0], _LISTED) or by_letters(m[0])
+                or m[0])
+
+    text = _ABLE.sub(r"\1 पाता", _PEOPLE.sub(r"\1 लोग", text))
+    text = _WHEN_THEN.sub(r"\1तब", _THEN.sub("तब", text))
+    text = _LATIN_WORD.sub(written, text)
+    return _OWN_NAME.sub("कूबो", _ONLY.sub("ही", text))
 
 
 # -- all together ---------------------------------------------------------------------------------
@@ -521,7 +672,7 @@ def normalise(text: str, *, today: date | None = None, date_order: str = "DMY",
     t = _TOKEN.sub(lambda m: _split_token(m[0]), t)  # "Unit5" -> "Unit 5"; codes stay
     t = _CODE.sub(_say_code, t)
     t = _ACRONYM.sub(_say_acronym, t)
-    t = to_devanagari(t) if hindi else _numbers(t)
+    t = to_devanagari(t) if hindi else _OWN_NAME.sub("Koobo", _numbers(t))
     t = re.sub(r"\s+([,.!?;:])", r"\1", t)
     return re.sub(r"\s{2,}", " ", t).strip()
 
@@ -546,3 +697,18 @@ def split_sentences(text: str, *, first_max: int = 80) -> list[str]:
             cut = 20 + m.end()
             parts[0:1] = [parts[0][:cut].strip(), parts[0][cut:].strip()]
     return parts
+
+
+def split_phrases(sentence: str, *, longest: int = 45, shortest: int = 14) -> list[str]:
+    """A long sentence in pieces, cut at its commas, for a voice that needs about as long to
+    make speech as to say it: a pause at a comma sounds natural, a long gap before the next
+    sentence doesn't."""
+    if len(sentence) <= longest:
+        return [sentence]
+    out: list[str] = []
+    for piece in re.split(r"(?<=[,;:])\s+", sentence):
+        if out and (len(out[-1]) < shortest or len(piece) < shortest):
+            out[-1] += f" {piece}"  # "Arre," is no phrase by itself
+        else:
+            out.append(piece)
+    return out

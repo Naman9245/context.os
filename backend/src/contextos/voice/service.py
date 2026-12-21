@@ -5,9 +5,11 @@ the same functions. It owns the engines, so models load once and stay warm, and
 it does the work around them:
 
 - Speaking: the reply is split into sentences; each is normalised (normalise.py)
-  and said by the chosen voice, or by the Hindi voice when the sentence is
-  Hinglish and the main voice can't do Hindi. Each sentence is sent as soon as
-  it is made, as 24 kHz PCM, so the first plays while the rest are being made.
+  and said by the chosen voice, or by the Hindi voice when the main voice can't do
+  Hindi: the whole of a Hinglish reply, so the voice doesn't change in the middle,
+  or one Hinglish sentence of an English reply. Each sentence is sent as soon as it
+  is made, as 24 kHz PCM, so the first plays while the rest are being made. What Kubo
+  said lately is kept in memory: "Haan, bolo!" plays at once the second time.
 - Listening: an utterance goes to the chosen ears with the student's vocabulary,
   and names heard nearly right are corrected afterwards (hints.py).
 """
@@ -16,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections import OrderedDict
 from collections.abc import Iterator
 from datetime import date
 
@@ -25,8 +28,15 @@ from contextos.voice.base import VoiceUnavailable
 from contextos.voice.catalog import MODELS
 from contextos.voice.downloads import Downloads
 from contextos.voice.hints import fix, prompt
-from contextos.voice.normalise import is_hinglish, normalise, prepare, split_sentences
+from contextos.voice.normalise import (
+    is_hinglish,
+    normalise,
+    prepare,
+    split_phrases,
+    split_sentences,
+)
 from contextos.voice.prefs import VoicePrefs
+from contextos.voice.setup import VoiceSetup
 from contextos.voice.stt import (
     EARS,
     Ears,
@@ -48,6 +58,36 @@ from contextos.voice.tts import (
 
 log = logging.getLogger("contextos.voice")
 
+SAID_BYTES = 30 * 1024 * 1024  # about ten minutes of speech
+
+
+class _Said:
+    """The sentences Kubo said lately, as audio, the oldest dropped first. Only in memory:
+    they can hold the student's own words (an assignment's title)."""
+
+    def __init__(self, limit: int = SAID_BYTES):
+        self.limit, self.size = limit, 0
+        self._audio: OrderedDict[tuple, bytes] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: tuple) -> bytes | None:
+        with self._lock:
+            if key in self._audio:
+                self._audio.move_to_end(key)
+            return self._audio.get(key)
+
+    def put(self, key: tuple, pcm: bytes) -> None:
+        with self._lock:
+            self.size += len(pcm) - len(self._audio.pop(key, b""))
+            self._audio[key] = pcm
+            while self.size > self.limit and self._audio:
+                self.size -= len(self._audio.popitem(last=False)[1])
+
+    def clear(self) -> None:
+        with self._lock:
+            self._audio.clear()
+            self.size = 0
+
 
 class VoiceService:
     def __init__(self, settings: Settings, *, downloads: Downloads | None = None,
@@ -56,6 +96,8 @@ class VoiceService:
         self.settings = settings
         self.downloads = downloads or Downloads(settings.models_dir)
         self.downloads.on_removed = self._forget
+        self.setup = VoiceSetup(self.downloads)
+        self.said = _Said()
         self.voices = {v.id: v for v in voices}
         self.ears = {e.id: e for e in ears}
         self.tts = tts if tts is not None else {
@@ -71,6 +113,7 @@ class VoiceService:
         }
 
     def _forget(self, model_id: str) -> None:
+        self.said.clear()
         for engine in [*self.tts.values(), *self.stt.values()]:
             engine.unload(model_id)
 
@@ -107,6 +150,7 @@ class VoiceService:
             "ears": [ears_out(e, self.ears_problem(e)) for e in self.ears.values()],
             "models": [model_out(m.id, self.downloads) for m in MODELS.values()
                        if m.id in self.downloads.catalog],
+            "setup": self.setup.status(),
         }
 
     # -- speaking ---------------------------------------------------------------------
@@ -133,27 +177,40 @@ class VoiceService:
         main = self._usable(self.voice(voice_id or prefs.voice))
         hindi = self._hindi_voice(prefs, main)
         today = date.today()
+        sentences = split_sentences(prepare(text, prefs.pronunciations))
+        whole = _is_hinglish_reply(sentences)
         out = []
-        for sentence in split_sentences(prepare(text, prefs.pronunciations)):
+        for sentence in sentences:
             hinglish = is_hinglish(sentence)
-            voice = hindi if hindi is not None and hinglish else main
+            voice = hindi if hindi is not None and (whole or hinglish) else main
             spoken = normalise(sentence, today=today, date_order=self.settings.date_order,
                                hindi=hinglish and voice.devanagari)
-            if spoken.strip(" .,!?"):
-                out.append((voice, spoken))
+            pieces = split_phrases(spoken) if self.tts[voice.engine].slow else [spoken]
+            out += [(voice, piece) for piece in pieces if piece.strip(" .,!?")]
         return out
 
-    def say(self, plan: list[tuple[Voice, str]], speed: float) -> Iterator[bytes]:
+    def say(self, plan: list[tuple[Voice, str]], speed: float, *, remember: bool = True
+            ) -> Iterator[bytes]:
         """A plan as 24 kHz PCM, sentence by sentence. Stopping the iteration (the
-        app pressed stop) stops after the sentence being made."""
+        app pressed stop) stops after the sentence being made. `remember=False` makes
+        every sentence anew (the voice lab times it)."""
         for voice, sentence in plan:
+            key = (voice.id, sentence, speed)
+            before = self.said.get(key) if remember else None
+            if before is not None:
+                yield before
+                continue
+            made = []
             for pcm, rate in self.tts[voice.engine].synthesize(sentence, voice, speed):
                 if pcm:
-                    yield resample(pcm, rate, OUT_RATE)
+                    made.append(resample(pcm, rate, OUT_RATE))
+                    yield made[-1]
+            if remember and made:
+                self.said.put(key, b"".join(made))
 
-    def speak(self, text: str, prefs: VoicePrefs, voice_id: str | None = None
-              ) -> Iterator[bytes]:
-        return self.say(self.plan(text, prefs, voice_id), prefs.speed)
+    def speak(self, text: str, prefs: VoicePrefs, voice_id: str | None = None, *,
+              remember: bool = True) -> Iterator[bytes]:
+        return self.say(self.plan(text, prefs, voice_id), prefs.speed, remember=remember)
 
     # -- listening ------------------------------------------------------------------------
 
@@ -203,6 +260,17 @@ class VoiceService:
         thread = threading.Thread(target=run, name="voice-warm", daemon=True)
         thread.start()
         return thread
+
+
+def _is_hinglish_reply(sentences: list[str]) -> bool:
+    """Whether one voice should say it all in Hinglish: it starts in Hinglish ("Aaj 2
+    cheezein due hain: DBMS Assignment 2, ..."), or most of it is ("Hey! Kya haal hai?")."""
+    if not sentences:
+        return False
+    first = next((s for s in sentences if len(s.split()) > 1), sentences[0])
+    words = sum(len(s.split()) for s in sentences)
+    hinglish = sum(len(s.split()) for s in sentences if is_hinglish(s))
+    return is_hinglish(first) or hinglish * 2 > words
 
 
 def voice_out(v: Voice, problem: str | None) -> dict:
