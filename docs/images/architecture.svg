@@ -1,0 +1,204 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" role="img" aria-labelledby="t d">
+  <title id="t">How Kubo is built</title>
+  <desc id="d">Three ways in (the app in the browser, the desktop app, the Chrome extension) talk to one server on the student&#x27;s laptop. The server&#x27;s parts are the sorter, assignments, chat, voice and ears, the safety net and the AI layer. They use the student&#x27;s folders, the library, one database file and the computer&#x27;s own apps. Only two things go online, both optional: the AI layer asks Gemini or Groq, and the mic button in Chrome uses Google&#x27;s speech recognition.</desc>
+  <defs>
+    <style>.s{font-family:Gabarito, Figtree, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif}.m{font-family:'JetBrains Mono', Consolas, Menlo, 'DejaVu Sans Mono', monospace}</style>
+    <marker id="to" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#7cf9e1"/></marker>
+    <marker id="to-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#8d949a"/></marker>
+    <marker id="to-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#ffc85c"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1198" height="998" rx="24" fill="#131518" stroke="#2c3135" stroke-width="2"/>
+  <g transform="translate(44 30) scale(4.4)" shape-rendering="crispEdges">
+    <rect x="3" y="0" width="10" height="1" fill="#cbd1d7"/>
+    <rect x="2" y="1" width="12" height="1" fill="#cbd1d7"/>
+    <rect x="2" y="2" width="2" height="1" fill="#cbd1d7"/>
+    <rect x="4" y="2" width="8" height="1" fill="#0b0d10"/>
+    <rect x="12" y="2" width="2" height="1" fill="#cbd1d7"/>
+    <rect x="1" y="3" width="1" height="1" fill="#7d848a"/>
+    <rect x="2" y="3" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="3" y="3" width="10" height="1" fill="#0b0d10"/>
+    <rect x="13" y="3" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="14" y="3" width="1" height="1" fill="#7d848a"/>
+    <rect x="1" y="4" width="1" height="1" fill="#7d848a"/>
+    <rect x="2" y="4" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="3" y="4" width="2" height="1" fill="#0b0d10"/>
+    <rect x="5" y="4" width="2" height="1" fill="#ffffff"/>
+    <rect x="7" y="4" width="2" height="1" fill="#0b0d10"/>
+    <rect x="9" y="4" width="2" height="1" fill="#ffffff"/>
+    <rect x="11" y="4" width="2" height="1" fill="#0b0d10"/>
+    <rect x="13" y="4" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="14" y="4" width="1" height="1" fill="#7d848a"/>
+    <rect x="1" y="5" width="1" height="1" fill="#7d848a"/>
+    <rect x="2" y="5" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="3" y="5" width="2" height="1" fill="#0b0d10"/>
+    <rect x="5" y="5" width="2" height="1" fill="#ffffff"/>
+    <rect x="7" y="5" width="2" height="1" fill="#0b0d10"/>
+    <rect x="9" y="5" width="2" height="1" fill="#ffffff"/>
+    <rect x="11" y="5" width="2" height="1" fill="#0b0d10"/>
+    <rect x="13" y="5" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="14" y="5" width="1" height="1" fill="#7d848a"/>
+    <rect x="1" y="6" width="1" height="1" fill="#7d848a"/>
+    <rect x="2" y="6" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="3" y="6" width="10" height="1" fill="#0b0d10"/>
+    <rect x="13" y="6" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="14" y="6" width="1" height="1" fill="#7d848a"/>
+    <rect x="2" y="7" width="2" height="1" fill="#cbd1d7"/>
+    <rect x="4" y="7" width="8" height="1" fill="#0b0d10"/>
+    <rect x="12" y="7" width="2" height="1" fill="#cbd1d7"/>
+    <rect x="2" y="8" width="12" height="1" fill="#cbd1d7"/>
+    <rect x="3" y="9" width="10" height="1" fill="#7d848a"/>
+    <rect x="6" y="10" width="4" height="1" fill="#cbd1d7"/>
+    <rect x="4" y="11" width="1" height="1" fill="#7d848a"/>
+    <rect x="5" y="11" width="6" height="1" fill="#cbd1d7"/>
+    <rect x="11" y="11" width="1" height="1" fill="#7d848a"/>
+    <rect x="5" y="12" width="6" height="1" fill="#cbd1d7"/>
+    <rect x="5" y="13" width="2" height="1" fill="#7d848a"/>
+    <rect x="9" y="13" width="2" height="1" fill="#7d848a"/>
+  </g>
+  <text class="s" x="132" y="66" font-size="32" fill="#eef1f5" font-weight="700">How Kubo is built</text>
+  <text class="s" x="132" y="92" font-size="16" fill="#b6bcc1">Everything runs on your own laptop. What goes online is optional.</text>
+
+  <!-- the laptop -->
+  <rect x="32" y="120" width="876" height="850" rx="20" fill="none" stroke="#5b6166" stroke-width="1.5"/>
+  <text class="m" x="56" y="148" font-size="12" fill="#b6bcc1" font-weight="600" letter-spacing="1.2">YOUR LAPTOP</text>
+
+  <!-- ways in -->
+  <rect x="56" y="166" width="260" height="112" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="72" y="194" font-size="19" fill="#eef1f5" font-weight="700">The app</text>
+  <text class="m" x="302" y="193" font-size="12" fill="#8d949a" text-anchor="end">React</text>
+  <text class="s" x="72" y="217" font-size="15" fill="#b6bcc1">Home, Chat, Organize, Files,</text>
+  <text class="s" x="72" y="237" font-size="15" fill="#b6bcc1">Assignments and Settings,</text>
+  <text class="s" x="72" y="257" font-size="15" fill="#b6bcc1">as pages in your browser.</text>
+  <rect x="340" y="166" width="260" height="112" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="356" y="194" font-size="19" fill="#eef1f5" font-weight="700">Talk from anywhere</text>
+  <text class="m" x="586" y="193" font-size="12" fill="#8d949a" text-anchor="end">Tauri</text>
+  <text class="s" x="356" y="217" font-size="15" fill="#b6bcc1">Hold Space in any app and talk:</text>
+  <text class="s" x="356" y="237" font-size="15" fill="#b6bcc1">a small orb listens, does it</text>
+  <text class="s" x="356" y="257" font-size="15" fill="#b6bcc1">and answers aloud.</text>
+  <rect x="624" y="166" width="260" height="112" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="640" y="194" font-size="19" fill="#eef1f5" font-weight="700">Kubo for Chrome</text>
+  <text class="m" x="870" y="193" font-size="12" fill="#8d949a" text-anchor="end">extension</text>
+  <text class="s" x="640" y="217" font-size="15" fill="#b6bcc1">Reuses one tab per site, and</text>
+  <text class="s" x="640" y="237" font-size="15" fill="#b6bcc1">opens the first result when</text>
+  <text class="s" x="640" y="257" font-size="15" fill="#b6bcc1">you say “open it”.</text>
+  <path d="M186 281V331" fill="none" stroke="#7cf9e1" stroke-width="2" marker-end="url(#to)" marker-start="url(#to)"/>
+  <text class="m" x="198" y="310" font-size="12" fill="#8d949a">HTTP</text>
+  <path d="M470 281V331" fill="none" stroke="#7cf9e1" stroke-width="2" marker-end="url(#to)" marker-start="url(#to)"/>
+  <text class="m" x="482" y="310" font-size="12" fill="#8d949a">WebSocket</text>
+  <path d="M754 281V331" fill="none" stroke="#7cf9e1" stroke-width="2" marker-end="url(#to)" marker-start="url(#to)"/>
+  <text class="m" x="766" y="310" font-size="12" fill="#8d949a">WebSocket</text>
+
+  <!-- the server and its parts -->
+  <rect x="44" y="334" width="852" height="376" rx="18" fill="#0b0d10" stroke="#7cf9e1" stroke-width="2"/>
+  <text class="m" x="66" y="364" font-size="12" fill="#7cf9e1" font-weight="600" letter-spacing="1.2">THE SERVER</text>
+  <text class="s" x="168" y="364" font-size="14.5" fill="#b6bcc1">Python and FastAPI. Only this laptop can reach it (127.0.0.1:8000).</text>
+  <rect x="56" y="384" width="260" height="146" rx="14" fill="#1b1e21" stroke="#7cf9e1" stroke-width="1.5"/>
+  <text class="s" x="72" y="412" font-size="19" fill="#eef1f5" font-weight="700">Sorter</text>
+  <text class="m" x="302" y="411" font-size="12" fill="#8d949a" text-anchor="end">ingest/</text>
+  <text class="s" x="72" y="435" font-size="15" fill="#b6bcc1">Reads a file&#x27;s first pages, works</text>
+  <text class="s" x="72" y="455" font-size="15" fill="#b6bcc1">out its subject and kind, plans</text>
+  <text class="s" x="72" y="475" font-size="15" fill="#b6bcc1">its folder, moves it, undoes it.</text>
+  <text class="s" x="72" y="495" font-size="15" fill="#b6bcc1">Learns from your syllabus,</text>
+  <text class="s" x="72" y="515" font-size="15" fill="#b6bcc1">folders and corrections.</text>
+  <rect x="340" y="384" width="260" height="146" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="356" y="412" font-size="19" fill="#eef1f5" font-weight="700">Assignments</text>
+  <text class="m" x="586" y="411" font-size="12" fill="#8d949a" text-anchor="end">tasks/</text>
+  <text class="s" x="356" y="435" font-size="15" fill="#b6bcc1">Finds deadlines in your files,</text>
+  <text class="s" x="356" y="455" font-size="15" fill="#b6bcc1">asks when a date is missing,</text>
+  <text class="s" x="356" y="475" font-size="15" fill="#b6bcc1">writes to-do steps, and reminds</text>
+  <text class="s" x="356" y="495" font-size="15" fill="#b6bcc1">you some days before.</text>
+  <rect x="624" y="384" width="260" height="146" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="640" y="412" font-size="19" fill="#eef1f5" font-weight="700">Chat</text>
+  <text class="m" x="870" y="411" font-size="12" fill="#8d949a" text-anchor="end">agent/</text>
+  <text class="s" x="640" y="435" font-size="15" fill="#b6bcc1">Small talk and everyday</text>
+  <text class="s" x="640" y="455" font-size="15" fill="#b6bcc1">commands by rules, at once.</text>
+  <text class="s" x="640" y="475" font-size="15" fill="#b6bcc1">Opens apps, sites and files,</text>
+  <text class="s" x="640" y="495" font-size="15" fill="#b6bcc1">plays music, searches: only</text>
+  <text class="s" x="640" y="515" font-size="15" fill="#b6bcc1">from a fixed list.</text>
+  <rect x="56" y="548" width="260" height="146" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="72" y="576" font-size="19" fill="#eef1f5" font-weight="700">Voice and ears</text>
+  <text class="m" x="302" y="575" font-size="12" fill="#8d949a" text-anchor="end">voice/ talk/</text>
+  <text class="s" x="72" y="599" font-size="15" fill="#b6bcc1">Kubo&#x27;s voices and speech</text>
+  <text class="s" x="72" y="619" font-size="15" fill="#b6bcc1">recognition on the laptop, in</text>
+  <text class="s" x="72" y="639" font-size="15" fill="#b6bcc1">English, Hindi and Hinglish,</text>
+  <text class="s" x="72" y="659" font-size="15" fill="#b6bcc1">and the orb&#x27;s turns.</text>
+  <rect x="340" y="548" width="260" height="146" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="356" y="576" font-size="19" fill="#eef1f5" font-weight="700">Safety net</text>
+  <text class="m" x="586" y="575" font-size="12" fill="#8d949a" text-anchor="end">monitor, backup</text>
+  <text class="s" x="356" y="599" font-size="15" fill="#b6bcc1">Error ids instead of crashes,</text>
+  <text class="s" x="356" y="619" font-size="15" fill="#b6bcc1">a log without your words, an</text>
+  <text class="s" x="356" y="639" font-size="15" fill="#b6bcc1">event log you can delete, and</text>
+  <text class="s" x="356" y="659" font-size="15" fill="#b6bcc1">a daily copy of the database.</text>
+  <rect x="624" y="548" width="260" height="146" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="640" y="576" font-size="19" fill="#eef1f5" font-weight="700">AI layer</text>
+  <text class="m" x="870" y="575" font-size="12" fill="#8d949a" text-anchor="end">llm/</text>
+  <text class="s" x="640" y="599" font-size="15" fill="#b6bcc1">Asked only when the rules</text>
+  <text class="s" x="640" y="619" font-size="15" fill="#b6bcc1">can&#x27;t. Tries several models,</text>
+  <text class="s" x="640" y="639" font-size="15" fill="#b6bcc1">keeps to the free limits and</text>
+  <text class="s" x="640" y="659" font-size="15" fill="#b6bcc1">remembers its answers.</text>
+
+  <!-- what it uses on the laptop -->
+  <path d="M152 714V758" fill="none" stroke="#8d949a" stroke-width="2" marker-end="url(#to-soft)"/>
+  <path d="M364 714V758" fill="none" stroke="#8d949a" stroke-width="2" marker-end="url(#to-soft)" marker-start="url(#to-soft)"/>
+  <path d="M576 714V758" fill="none" stroke="#8d949a" stroke-width="2" marker-end="url(#to-soft)" marker-start="url(#to-soft)"/>
+  <path d="M788 714V758" fill="none" stroke="#8d949a" stroke-width="2" marker-end="url(#to-soft)" marker-start="url(#to-soft)"/>
+  <text class="m" x="56" y="784" font-size="12" fill="#b6bcc1" font-weight="600" letter-spacing="1.2">ON YOUR DISK</text>
+  <text class="m" x="692" y="784" font-size="12" fill="#b6bcc1" font-weight="600" letter-spacing="1.2">YOUR COMPUTER</text>
+  <rect x="56" y="798" width="192" height="150" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="72" y="826" font-size="19" fill="#eef1f5" font-weight="700">Your folders</text>
+  <text class="s" x="72" y="849" font-size="15" fill="#b6bcc1">Downloads and the</text>
+  <text class="s" x="72" y="869" font-size="15" fill="#b6bcc1">study folders you chose.</text>
+  <text class="s" x="72" y="889" font-size="15" fill="#b6bcc1">Files are only read</text>
+  <text class="s" x="72" y="909" font-size="15" fill="#b6bcc1">until you approve</text>
+  <text class="s" x="72" y="929" font-size="15" fill="#b6bcc1">the plan.</text>
+  <rect x="268" y="798" width="192" height="150" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="284" y="826" font-size="19" fill="#eef1f5" font-weight="700">The library</text>
+  <text class="s" x="284" y="849" font-size="15" fill="#b6bcc1">Semester / Subject /</text>
+  <text class="s" x="284" y="869" font-size="15" fill="#b6bcc1">Type. Nothing is ever</text>
+  <text class="s" x="284" y="889" font-size="15" fill="#b6bcc1">deleted or overwritten,</text>
+  <text class="s" x="284" y="909" font-size="15" fill="#b6bcc1">and every move can</text>
+  <text class="s" x="284" y="929" font-size="15" fill="#b6bcc1">be undone.</text>
+  <rect x="480" y="798" width="192" height="150" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="496" y="826" font-size="19" fill="#eef1f5" font-weight="700">The database</text>
+  <text class="s" x="496" y="849" font-size="15" fill="#b6bcc1">One SQLite file: files,</text>
+  <text class="s" x="496" y="869" font-size="15" fill="#b6bcc1">subjects, tasks, chat,</text>
+  <text class="s" x="496" y="889" font-size="15" fill="#b6bcc1">and the words Kubo</text>
+  <text class="s" x="496" y="909" font-size="15" fill="#b6bcc1">has learned from.</text>
+  <rect x="692" y="798" width="192" height="150" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="708" y="826" font-size="19" fill="#eef1f5" font-weight="700">Windows or Linux</text>
+  <text class="s" x="708" y="849" font-size="15" fill="#b6bcc1">Your apps, browser and</text>
+  <text class="s" x="708" y="869" font-size="15" fill="#b6bcc1">notifications, and the</text>
+  <text class="s" x="708" y="889" font-size="15" fill="#b6bcc1">reader built into</text>
+  <text class="s" x="708" y="909" font-size="15" fill="#b6bcc1">Windows for scans</text>
+  <text class="s" x="708" y="929" font-size="15" fill="#b6bcc1">and photos.</text>
+
+  <!-- online, optional -->
+  <text class="m" x="948" y="148" font-size="12" fill="#ffc85c" font-weight="600" letter-spacing="1.2">ONLINE, OPTIONAL</text>
+  <rect x="948" y="166" width="220" height="150" rx="14" fill="#1b1e21" stroke="#ffc85c" stroke-width="1.5" stroke-dasharray="7 6"/>
+  <text class="s" x="964" y="194" font-size="19" fill="#eef1f5" font-weight="700">Speech</text>
+  <text class="s" x="964" y="217" font-size="15" fill="#b6bcc1">The mic button in Chrome</text>
+  <text class="s" x="964" y="237" font-size="15" fill="#b6bcc1">uses Google&#x27;s speech</text>
+  <text class="s" x="964" y="257" font-size="15" fill="#b6bcc1">service, until you choose</text>
+  <text class="s" x="964" y="277" font-size="15" fill="#b6bcc1">the laptop&#x27;s own ears.</text>
+  <text class="s" x="964" y="297" font-size="15" fill="#b6bcc1">Online voices: your choice.</text>
+  <rect x="948" y="548" width="220" height="112" rx="14" fill="#1b1e21" stroke="#ffc85c" stroke-width="1.5" stroke-dasharray="7 6"/>
+  <text class="s" x="964" y="576" font-size="19" fill="#eef1f5" font-weight="700">Gemini or Groq</text>
+  <text class="s" x="964" y="599" font-size="15" fill="#b6bcc1">Answers open questions,</text>
+  <text class="s" x="964" y="619" font-size="15" fill="#b6bcc1">and helps with a file Kubo</text>
+  <text class="s" x="964" y="639" font-size="15" fill="#b6bcc1">can&#x27;t place by itself.</text>
+  <path d="M887 604H945" fill="none" stroke="#ffc85c" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#to-amber)" marker-start="url(#to-amber)"/>
+  <rect x="948" y="334" width="220" height="196" rx="14" fill="none" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="964" y="362" font-size="19" fill="#eef1f5" font-weight="700">What the AI gets</text>
+  <circle cx="967" cy="383" r="3" fill="#ffc85c"/>
+  <text class="s" x="977" y="388" font-size="14.5" fill="#b6bcc1">Your question, the last few</text>
+  <text class="s" x="977" y="407" font-size="14.5" fill="#b6bcc1">messages and what is due.</text>
+  <circle cx="967" cy="432" r="3" fill="#ffc85c"/>
+  <text class="s" x="977" y="437" font-size="14.5" fill="#b6bcc1">At most 1,500 characters of</text>
+  <text class="s" x="977" y="456" font-size="14.5" fill="#b6bcc1">a file it has to look at.</text>
+  <circle cx="967" cy="481" r="3" fill="#ffc85c"/>
+  <text class="s" x="977" y="486" font-size="14.5" fill="#b6bcc1">Never a whole file, or one</text>
+  <text class="s" x="977" y="505" font-size="14.5" fill="#b6bcc1">that looks private.</text>
+  <text class="s" x="964" y="690" font-size="15" fill="#b6bcc1">With the AI off, sorting,</text>
+  <text class="s" x="964" y="710" font-size="15" fill="#b6bcc1">assignments, commands and</text>
+  <text class="s" x="964" y="730" font-size="15" fill="#b6bcc1">small talk still work.</text>
+</svg>

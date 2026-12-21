@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | proposed, 30 November 2026 |
+| Status | proposed, 30 November 2026. Parts A and B come first (PLAN.md section 3) |
 | Size | L in total: six parts of S to L each |
 | Needs | F4 (every hand is a set of its tools); part A can start right after F2 |
 | Takes over | ASSISTANT.md V1, V2, V4, V5, V6 and V9 |
@@ -50,7 +50,9 @@ the student turned on something that sends them (vision, part F).
 ### A. Chrome control (ASSISTANT.md V1, size M)
 
 - Hinglish and Hindi rules: kholo, chalao, jao, neeche, upar, ruko, dhundo,
-  padho, bhejo, with amounts (thoda, aur, bahut, sabse neeche).
+  padho, bhejo, with amounts (thoda, aur, bahut, sabse neeche). F2 already has
+  kholo, chalao and "kya due hai" in Latin letters, for apps, sites, files,
+  music and deadlines (`agent/intents.py`).
 - The extension learns: scroll (up, down, top, bottom, by amount), back,
   forward, reload, switch to or close a tab by site, click a link or button by
   its visible text (and ask when several match), find text, YouTube's play,

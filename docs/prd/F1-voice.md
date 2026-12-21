@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | built 16 December 2026 (branch f0-bedrock): the lab, the engines and the voice service. The bake-off and the defaults wait for your recordings |
+| Status | built 16 December 2026: the lab, the engines and the voice service. The voice is chosen by ear (Piper Alba, Kokoro Alpha for Hinglish); the ears wait for your recordings. Parked on 22 December 2026, see the end of the findings |
 | Size | M (about a week of part-time work, plus your recordings) |
 | Needs | F0 |
 | Takes over | ASSISTANT.md V0 (voice bake-off), and the speech parts of V3 |
@@ -313,6 +313,81 @@ Whisper base heard the six commands through the app, said once by each voice:
   voice ahead of time too, but a reply that starts in Hinglish still waits for
   Kokoro to make it: 1 to 2 s here. Piper's own Hindi voices (Rohan, Priyamvada)
   were not tried.
+
+### Third run, 20 December 2026: spoken commands in Hinglish
+
+Trying F2's phrases aloud showed that Hinglish commands mostly failed. Kubo's
+laptop voices said 45 commands: 28 in Hinglish (Kokoro's Alpha and Beta, at two
+speeds) and 17 in English (Piper Alba and Kokoro's Emma), 146 recordings in all.
+Each went through Whisper base, the chat's rules and the action, with the AI off
+and opening things replaced by a list, for a student with 8 subjects. "Right"
+means Kubo did exactly what was asked. No person's voice is in it: the numbers
+compare before and after, they don't say how well Kubo hears you.
+
+| Recordings done right | Before | Now |
+|---|---|---|
+| Hinglish | 14 of 112 | 79 of 112 |
+| of these, phrases never looked at while fixing | 3 of 28 | 15 of 28 |
+| English | 22 of 34 | 28 of 34 |
+| Questions added as new tasks | 3 | 0 |
+| With 25 subjects, 17 of them from an older semester | | Hinglish 70 of 112, English 24 of 34 |
+
+Four of the recordings under "Now" come from three spellings added after the run
+("kaulo", "kalkya", a closing "ha"), checked by replaying the texts the ears had
+written. The 15 of 28 is from before that.
+
+- **The hint to Whisper was the main cause.** It was a list of words, and after
+  a list Whisper translated short Hinglish ("aaj kya due hai" became "Today,
+  what's due") or wrote a command as a list ("DBMS, Knoz, kholo"). It now ends
+  with four Hinglish commands to write like (`hints.EXAMPLES`), the best of five
+  versions tried on the same recordings. It costs about 30 ms a command.
+- **The order inside the hint matters.** With the commands first and the list
+  last, Whisper wrote "Google Chrome, Google Chrome, ..." for a quiet room. The
+  old list alone also made it write something, mostly that, for 14 of 60 made-up
+  noises (coughs, claps, keys, fans, hums, breaths). With the commands last it
+  wrote nothing for any of the 60. Silero VAD stops all 60 before they reach the
+  ears anyway.
+- **Long subject names pushed the apps out of the hint**, and "calculator kholo"
+  was heard as "Kalki leitha kholo". The order is now: command words, the codes
+  and aliases of the newest semester's 8 subjects, services and apps, older
+  subjects, and full names last.
+- **Kubo's Hinglish voice said "en" and "hi" around every English word.**
+  espeak-ng marks where the language changes, "(en)...(hi)". Piper drops those
+  marks; Kokoro read them out, in the lab's samples too. `KokoroEngine` now
+  removes them. Both voices also said "VS Code" as "versus Code"; fixed.
+- **What is left** is mostly Whisper base itself: singers' names ("Arijit Singh"
+  as "Aaj jit sing"), "due Monday" run together, short words in Hinglish. Some of
+  it is the test voices: Kokoro says "lofi" as "loh-fee", and "kholo" in a
+  two-word command the English way. The target is 90% of your own commands (Done
+  when), so your recordings in the lab decide: Whisper base, Whisper small, or
+  online ears. Learning your voice is F5.5.
+
+### 22 December 2026: more natural, then parked
+
+You found Kubo's voice unnatural in both languages. What changed that day:
+
+- **One voice for a whole reply.** A Hinglish answer with an English title in it
+  used to switch voices in the middle. If a reply starts in Hinglish, or most of
+  it is, the Hinglish voice now says all of it (`service._is_hinglish_reply`).
+- **Hindi words with Hindi sounds.** A Hindi voice reads Latin letters as
+  English. Every form of about 100 common verbs is now written in Devanagari for
+  it, with many more everyday words, and a word spelt as only Hindi is ("jhanjhat")
+  is written out letter by letter (`voice/hindi.py`, `normalise.py`).
+- **No long gaps.** A slow voice (Kokoro) gets a long sentence in pieces cut at its
+  commas, so a pause falls where a person would make one (`split_phrases`).
+- **Things said lately are kept** in memory (30 MB, about ten minutes of speech), so
+  a repeated sentence starts at once.
+- **Its own name** is "Koobo", not "Cue-bow", in every voice.
+- **One step to set it all up**: `POST /api/voice/setup` with `{"agree": true}`
+  downloads Alba, Kokoro full and Whisper base, and switches to them when the last
+  one arrives.
+
+Parked the same day, at your wish: Kubo's main job comes first. What is left:
+
+- [ ] a card in Settings for the one-step set-up (the server's side is ready);
+- [ ] your recordings in the voice lab, to choose the ears;
+- [ ] a quicker or better Hindi voice than Kokoro's, if one appears;
+- [ ] tests of their own for `voice/hindi.py`.
 
 ## Risks
 

@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 724" width="1200" height="724" role="img" aria-labelledby="t d">
+  <title id="t">How a file finds its folder</title>
+  <desc id="d">Kubo finds a file in the folders the student chose, reads its first pages, and weighs the clues: a course code, the subject&#x27;s name, its words, the files around it and its folder&#x27;s name. A sure file goes into the plan with the reason. For an unsure one the AI is asked once, if that is allowed. A private-looking file stays where it is. The student approves the plan, the file moves to the library, and undo puts it back. The syllabus, files that say their subject and every correction teach Kubo.</desc>
+  <defs>
+    <style>.s{font-family:Gabarito, Figtree, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif}.m{font-family:'JetBrains Mono', Consolas, Menlo, 'DejaVu Sans Mono', monospace}</style>
+    <marker id="to" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#7cf9e1"/></marker>
+    <marker id="to-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#8d949a"/></marker>
+    <marker id="to-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#ffc85c"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1198" height="722" rx="24" fill="#131518" stroke="#2c3135" stroke-width="2"/>
+  <g transform="translate(44 30) scale(4.4)" shape-rendering="crispEdges">
+    <rect x="3" y="0" width="10" height="1" fill="#cbd1d7"/>
+    <rect x="2" y="1" width="12" height="1" fill="#cbd1d7"/>
+    <rect x="2" y="2" width="2" height="1" fill="#cbd1d7"/>
+    <rect x="4" y="2" width="8" height="1" fill="#0b0d10"/>
+    <rect x="12" y="2" width="2" height="1" fill="#cbd1d7"/>
+    <rect x="1" y="3" width="1" height="1" fill="#7d848a"/>
+    <rect x="2" y="3" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="3" y="3" width="10" height="1" fill="#0b0d10"/>
+    <rect x="13" y="3" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="14" y="3" width="1" height="1" fill="#7d848a"/>
+    <rect x="1" y="4" width="1" height="1" fill="#7d848a"/>
+    <rect x="2" y="4" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="3" y="4" width="2" height="1" fill="#0b0d10"/>
+    <rect x="5" y="4" width="1" height="1" fill="#ffffff"/>
+    <rect x="6" y="4" width="4" height="1" fill="#0b0d10"/>
+    <rect x="10" y="4" width="1" height="1" fill="#ffffff"/>
+    <rect x="11" y="4" width="2" height="1" fill="#0b0d10"/>
+    <rect x="13" y="4" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="14" y="4" width="1" height="1" fill="#7d848a"/>
+    <rect x="1" y="5" width="1" height="1" fill="#7d848a"/>
+    <rect x="2" y="5" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="3" y="5" width="1" height="1" fill="#0b0d10"/>
+    <rect x="4" y="5" width="1" height="1" fill="#ffffff"/>
+    <rect x="5" y="5" width="1" height="1" fill="#0b0d10"/>
+    <rect x="6" y="5" width="1" height="1" fill="#ffffff"/>
+    <rect x="7" y="5" width="2" height="1" fill="#0b0d10"/>
+    <rect x="9" y="5" width="1" height="1" fill="#ffffff"/>
+    <rect x="10" y="5" width="1" height="1" fill="#0b0d10"/>
+    <rect x="11" y="5" width="1" height="1" fill="#ffffff"/>
+    <rect x="12" y="5" width="1" height="1" fill="#0b0d10"/>
+    <rect x="13" y="5" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="14" y="5" width="1" height="1" fill="#7d848a"/>
+    <rect x="1" y="6" width="1" height="1" fill="#7d848a"/>
+    <rect x="2" y="6" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="3" y="6" width="1" height="1" fill="#0b0d10"/>
+    <rect x="4" y="6" width="1" height="1" fill="#ffb3c4"/>
+    <rect x="5" y="6" width="6" height="1" fill="#0b0d10"/>
+    <rect x="11" y="6" width="1" height="1" fill="#ffb3c4"/>
+    <rect x="12" y="6" width="1" height="1" fill="#0b0d10"/>
+    <rect x="13" y="6" width="1" height="1" fill="#cbd1d7"/>
+    <rect x="14" y="6" width="1" height="1" fill="#7d848a"/>
+    <rect x="2" y="7" width="2" height="1" fill="#cbd1d7"/>
+    <rect x="4" y="7" width="8" height="1" fill="#0b0d10"/>
+    <rect x="12" y="7" width="2" height="1" fill="#cbd1d7"/>
+    <rect x="2" y="8" width="12" height="1" fill="#cbd1d7"/>
+    <rect x="3" y="9" width="10" height="1" fill="#7d848a"/>
+    <rect x="6" y="10" width="4" height="1" fill="#cbd1d7"/>
+    <rect x="4" y="11" width="1" height="1" fill="#7d848a"/>
+    <rect x="5" y="11" width="6" height="1" fill="#cbd1d7"/>
+    <rect x="11" y="11" width="1" height="1" fill="#7d848a"/>
+    <rect x="5" y="12" width="6" height="1" fill="#cbd1d7"/>
+    <rect x="5" y="13" width="2" height="1" fill="#7d848a"/>
+    <rect x="9" y="13" width="2" height="1" fill="#7d848a"/>
+  </g>
+  <text class="s" x="132" y="66" font-size="32" fill="#eef1f5" font-weight="700">How a file finds its folder</text>
+  <text class="s" x="132" y="92" font-size="16" fill="#b6bcc1">Kubo&#x27;s own sorter works on the laptop, without the internet, and learns from your files.</text>
+
+  <!-- 1 found -->
+  <rect x="32" y="130" width="204" height="326" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <circle cx="60" cy="157" r="13" fill="#7cf9e1"/>
+  <text class="s" x="60" y="162" font-size="15" fill="#1b1e21" font-weight="700" text-anchor="middle">1</text>
+  <text class="s" x="82" y="163" font-size="19" fill="#eef1f5" font-weight="700">Found</text>
+  <rect x="48" y="184" width="172" height="32" rx="8" fill="#23272b" stroke="#3a3f44" stroke-width="1"/>
+  <text class="m" x="60" y="205" font-size="13" fill="#eef1f5">mod2(1).pdf</text>
+  <rect x="48" y="226" width="172" height="32" rx="8" fill="#23272b" stroke="#3a3f44" stroke-width="1"/>
+  <text class="m" x="60" y="247" font-size="13" fill="#eef1f5">scan0007.pdf</text>
+  <rect x="48" y="268" width="172" height="32" rx="8" fill="#23272b" stroke="#3a3f44" stroke-width="1"/>
+  <text class="m" x="60" y="289" font-size="13" fill="#eef1f5">Aug-2025 (3).pdf</text>
+  <text class="s" x="48" y="336" font-size="15" fill="#b6bcc1">In Downloads and the</text>
+  <text class="s" x="48" y="356" font-size="15" fill="#b6bcc1">study folders you chose.</text>
+  <text class="s" x="48" y="376" font-size="15" fill="#b6bcc1">Kubo suggests the ones</text>
+  <text class="s" x="48" y="396" font-size="15" fill="#b6bcc1">that look like studies.</text>
+
+  <!-- 2 read -->
+  <rect x="264" y="130" width="190" height="326" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <circle cx="292" cy="157" r="13" fill="#7cf9e1"/>
+  <text class="s" x="292" y="162" font-size="15" fill="#1b1e21" font-weight="700" text-anchor="middle">2</text>
+  <text class="s" x="314" y="163" font-size="19" fill="#eef1f5" font-weight="700">Read</text>
+  <text class="s" x="280" y="194" font-size="15" fill="#b6bcc1">The first pages of a</text>
+  <text class="s" x="280" y="214" font-size="15" fill="#b6bcc1">PDF, Word or</text>
+  <text class="s" x="280" y="234" font-size="15" fill="#b6bcc1">PowerPoint file.</text>
+  <text class="s" x="280" y="268" font-size="15" fill="#b6bcc1">Scans and photos too,</text>
+  <text class="s" x="280" y="288" font-size="15" fill="#b6bcc1">with the reader built</text>
+  <text class="s" x="280" y="308" font-size="15" fill="#b6bcc1">into Windows, or with</text>
+  <text class="s" x="280" y="328" font-size="15" fill="#b6bcc1">Tesseract.</text>
+  <text class="s" x="280" y="362" font-size="15" fill="#b6bcc1">A syllabus is read</text>
+  <text class="s" x="280" y="382" font-size="15" fill="#b6bcc1">whole: it lists your</text>
+  <text class="s" x="280" y="402" font-size="15" fill="#b6bcc1">courses.</text>
+
+  <!-- 3 weigh -->
+  <rect x="482" y="130" width="372" height="326" rx="14" fill="#1b1e21" stroke="#7cf9e1" stroke-width="1.5"/>
+  <circle cx="510" cy="157" r="13" fill="#7cf9e1"/>
+  <text class="s" x="510" y="162" font-size="15" fill="#1b1e21" font-weight="700" text-anchor="middle">3</text>
+  <text class="s" x="532" y="163" font-size="19" fill="#eef1f5" font-weight="700">Weigh the clues</text>
+  <text class="s" x="500" y="200" font-size="15.5" fill="#eef1f5" font-weight="600">A course code</text>
+  <text class="m" x="836" y="200" font-size="12.5" fill="#8d949a" text-anchor="end">BCS503</text>
+  <rect x="500" y="209" width="336" height="7" rx="3.5" fill="#2c3135"/>
+  <rect x="500" y="209" width="326" height="7" rx="3.5" fill="#7cf9e1"/>
+  <text class="s" x="500" y="245" font-size="15.5" fill="#eef1f5" font-weight="600">The subject&#x27;s name</text>
+  <text class="m" x="836" y="245" font-size="12.5" fill="#8d949a" text-anchor="end">“TOC notes”</text>
+  <rect x="500" y="254" width="336" height="7" rx="3.5" fill="#2c3135"/>
+  <rect x="500" y="254" width="302" height="7" rx="3.5" fill="#7cf9e1"/>
+  <text class="s" x="500" y="290" font-size="15.5" fill="#eef1f5" font-weight="600">The files around it</text>
+  <text class="m" x="836" y="290" font-size="12.5" fill="#8d949a" text-anchor="end">all about TOC</text>
+  <rect x="500" y="299" width="336" height="7" rx="3.5" fill="#2c3135"/>
+  <rect x="500" y="299" width="269" height="7" rx="3.5" fill="#7cf9e1"/>
+  <text class="s" x="500" y="335" font-size="15.5" fill="#eef1f5" font-weight="600">Its words</text>
+  <text class="m" x="836" y="335" font-size="12.5" fill="#8d949a" text-anchor="end">automata, grammar</text>
+  <rect x="500" y="344" width="336" height="7" rx="3.5" fill="#2c3135"/>
+  <rect x="500" y="344" width="252" height="7" rx="3.5" fill="#7cf9e1"/>
+  <text class="s" x="500" y="380" font-size="15.5" fill="#eef1f5" font-weight="600">Its folder&#x27;s name</text>
+  <text class="m" x="836" y="380" font-size="12.5" fill="#8d949a" text-anchor="end">toc</text>
+  <rect x="500" y="389" width="336" height="7" rx="3.5" fill="#2c3135"/>
+  <rect x="500" y="389" width="235" height="7" rx="3.5" fill="#7cf9e1"/>
+  <text class="s" x="500" y="434" font-size="13" fill="#8d949a">Clues that agree add up. The best is the reason you see.</text>
+
+  <!-- 4 decide -->
+  <rect x="882" y="130" width="286" height="326" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <circle cx="910" cy="157" r="13" fill="#7cf9e1"/>
+  <text class="s" x="910" y="162" font-size="15" fill="#1b1e21" font-weight="700" text-anchor="middle">4</text>
+  <text class="s" x="932" y="163" font-size="19" fill="#eef1f5" font-weight="700">Decide</text>
+  <rect x="898" y="178" width="254" height="68" rx="10" fill="#23272b" stroke="#3a3f44" stroke-width="1"/>
+  <rect x="898" y="178" width="5" height="68" rx="2.5" fill="#7cf9e1"/>
+  <text class="s" x="916" y="205" font-size="15.5" fill="#7cf9e1" font-weight="700">Sure</text>
+  <text class="s" x="916" y="226" font-size="14.5" fill="#b6bcc1">Into the plan, with the reason.</text>
+  <rect x="898" y="256" width="254" height="90" rx="10" fill="#23272b" stroke="#3a3f44" stroke-width="1"/>
+  <rect x="898" y="256" width="5" height="90" rx="2.5" fill="#ffc85c"/>
+  <text class="s" x="916" y="283" font-size="15.5" fill="#ffc85c" font-weight="700">Not sure</text>
+  <text class="s" x="916" y="304" font-size="14.5" fill="#b6bcc1">Ask the AI once, if you allow it.</text>
+  <text class="s" x="916" y="323" font-size="14.5" fill="#b6bcc1">Still unsure: “check this”.</text>
+  <rect x="898" y="356" width="254" height="88" rx="10" fill="#23272b" stroke="#3a3f44" stroke-width="1"/>
+  <rect x="898" y="356" width="5" height="88" rx="2.5" fill="#8d949a"/>
+  <text class="s" x="916" y="383" font-size="15.5" fill="#eef1f5" font-weight="700">Looks private, like a bill</text>
+  <text class="s" x="916" y="404" font-size="14.5" fill="#b6bcc1">Stays where it is, and no AI</text>
+  <text class="s" x="916" y="423" font-size="14.5" fill="#b6bcc1">ever sees it.</text>
+  <path d="M238 290H262" fill="none" stroke="#7cf9e1" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M456 290H480" fill="none" stroke="#7cf9e1" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M856 290H880" fill="none" stroke="#7cf9e1" stroke-width="2" marker-end="url(#to)"/>
+
+  <!-- what teaches Kubo -->
+  <rect x="32" y="508" width="422" height="184" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <text class="s" x="48" y="541" font-size="19" fill="#eef1f5" font-weight="700">What teaches Kubo</text>
+  <circle cx="54" cy="571" r="4" fill="#7cf9e1"/>
+  <text class="s" x="68" y="576" font-size="15.5" fill="#eef1f5" font-weight="600">Your syllabus</text>
+  <text class="s" x="68" y="594" font-size="14.5" fill="#b6bcc1">codes, course names, semesters and topics</text>
+  <circle cx="54" cy="611" r="4" fill="#7cf9e1"/>
+  <text class="s" x="68" y="616" font-size="15.5" fill="#eef1f5" font-weight="600">Files that say their subject</text>
+  <text class="s" x="68" y="634" font-size="14.5" fill="#b6bcc1">their words, and their folder</text>
+  <circle cx="54" cy="651" r="4" fill="#7cf9e1"/>
+  <text class="s" x="68" y="656" font-size="15.5" fill="#eef1f5" font-weight="600">You</text>
+  <text class="s" x="68" y="674" font-size="14.5" fill="#b6bcc1">every correction sorts the ones like it again</text>
+  <path d="M360 506V484H590V460" fill="none" stroke="#7cf9e1" stroke-width="2" marker-end="url(#to)"/>
+
+  <!-- 5 approve -->
+  <rect x="482" y="508" width="372" height="184" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <circle cx="510" cy="535" r="13" fill="#7cf9e1"/>
+  <text class="s" x="510" y="540" font-size="15" fill="#1b1e21" font-weight="700" text-anchor="middle">5</text>
+  <text class="s" x="532" y="541" font-size="19" fill="#eef1f5" font-weight="700">You approve</text>
+  <text class="s" x="500" y="574" font-size="15" fill="#b6bcc1">Tick, change or leave each file. Only then</text>
+  <text class="s" x="500" y="594" font-size="15" fill="#b6bcc1">does it move. Nothing is ever deleted or</text>
+  <text class="s" x="500" y="614" font-size="15" fill="#b6bcc1">overwritten.</text>
+  <text class="s" x="500" y="646" font-size="15" fill="#eef1f5">Undo puts a whole batch back.</text>
+  <path d="M1025 458V484H668V505" fill="none" stroke="#7cf9e1" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M480 600H457" fill="none" stroke="#7cf9e1" stroke-width="2" marker-end="url(#to)"/>
+
+  <!-- 6 library -->
+  <rect x="882" y="508" width="286" height="184" rx="14" fill="#1b1e21" stroke="#3a3f44" stroke-width="1.5"/>
+  <circle cx="910" cy="535" r="13" fill="#7cf9e1"/>
+  <text class="s" x="910" y="540" font-size="15" fill="#1b1e21" font-weight="700" text-anchor="middle">6</text>
+  <text class="s" x="932" y="541" font-size="19" fill="#eef1f5" font-weight="700">Its own folder</text>
+  <text class="m" x="900" y="572" font-size="13.5" fill="#eef1f5">Sem 5</text>
+  <text class="m" x="918" y="592" font-size="13.5" fill="#eef1f5">Theory of Computation</text>
+  <text class="m" x="936" y="612" font-size="13.5" fill="#b6bcc1">Notes</text>
+  <text class="m" x="936" y="632" font-size="13.5" fill="#b6bcc1">Question Papers</text>
+  <text class="m" x="918" y="652" font-size="13.5" fill="#eef1f5">Software Engineering</text>
+  <text class="m" x="936" y="672" font-size="13.5" fill="#b6bcc1">Projects</text>
+  <path d="M856 600H879" fill="none" stroke="#7cf9e1" stroke-width="2" marker-end="url(#to)"/>
+</svg>

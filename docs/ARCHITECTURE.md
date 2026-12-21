@@ -1,22 +1,24 @@
 # ContextOS architecture
 
 How ContextOS is built today: the parts, how data moves between them, and the
-rules every part follows. It describes the code at commit `bcb3706`
-(30 October 2026). What comes next is in [PLAN.md](PLAN.md).
+rules every part follows. It describes the code of 22 December 2026. What comes
+next is in [PLAN.md](PLAN.md).
+
+![The parts of Kubo: three ways in, the server and its parts, the disk, Windows or Linux, and what is online](images/architecture.svg)
 
 ## 1. In one paragraph
 
 ContextOS is a local desktop agent for university students. A FastAPI server
 runs on the student's own laptop (`127.0.0.1:8000`) next to one SQLite file.
-It watches the Downloads folder, reads each new PDF, Word, PowerPoint or image
-file, works out its subject and type, and proposes a tidy library
-(`Semester / Subject / Type /`). Nothing moves until the student approves, and
-every move can be undone. Deadlines found inside files become suggested
-assignments with to-do lists and desktop reminders. Kubo, the assistant,
-talks through a chat panel on every page: everyday commands ("open Spotify",
-"what's due this week?") are handled by rules on the laptop, and only
-open-ended questions go to a free-tier AI model (Gemini or Groq), which is
-optional.
+It looks in the folders the student picks, reads each new PDF, Word, PowerPoint
+or image file, works out its subject and type with a sorter that learns from the
+student's own files, and proposes a tidy library (`Semester / Subject / Type /`).
+Nothing moves until the student approves, and every move can be undone. Deadlines
+found inside files become suggested assignments with to-do lists and desktop
+reminders. Kubo, the assistant, talks in the app and, through the desktop app,
+over any other program: small talk and everyday commands ("open Spotify", "aaj
+kya due hai") are handled by rules on the laptop, and only open-ended questions go
+to a free-tier AI model (Gemini or Groq), which is optional.
 
 ## 2. The rules every part follows
 
@@ -26,8 +28,10 @@ optional.
 | Nothing moves without approval | a scan only writes a plan (`DocStatus.planned`); files move on `POST /api/organize/apply` |
 | Every move can be undone | one `MoveLog` row per file, committed file by file; `mover.undo_batch` |
 | Deadlines found in files are suggestions | `TaskStatus.suggested` until the student answers |
-| Rules first, AI second | `classify.LLM_THRESHOLD` (0.6); `agent/intents.py` runs before `agent/chat._ask_llm` |
-| Everything works with no AI | `LLM_PROVIDER=none`; any AI exception falls back to rules; tests run in this mode |
+| Kubo's own sorter and rules first, AI second | `classify.LLM_THRESHOLD` (0.6): the AI is asked only about a file the sorter can't place, once per file, and never when the student switched that off; `agent/intents.py` runs before `agent/chat._ask_llm` |
+| Private papers are left alone | `kinds.looks_private` (bills, bank and medical papers, IDs, certificates, résumés): not planned, not kept, never sent to the AI |
+| Every place has a reason | `Document.reason`, shown under each file in the plan |
+| Everything works with no AI | `LLM_PROVIDER=none`; an empty key or an unknown provider means the same, and `Settings.llm_problem` says why in Settings, Diagnostics and the chat; any AI exception falls back to rules; tests run in this mode |
 | Only a snippet of a document leaves the laptop | `LLM_SNIPPET_CHARS` (default 1,500 characters) |
 | Local actions are allowlisted | `agent/actions.py`: apps from `agent/apps.py`, `http`/`https`/`spotify` links, files inside the library or watched folders |
 | Kubo never claims what did not happen | replies are written from tool results; `chat._CLAIMS_ACTION` |
@@ -44,7 +48,7 @@ flowchart LR
     APP["Kubo desktop app<br/>Tauri 2: tray, talk key, orb"]
     subgraph Server["contextos serve: FastAPI on 127.0.0.1:8000"]
       API["/api routers"]
-      ING["ingest<br/>scan, read, classify, plan, move"]
+      ING["ingest<br/>scan, read, sort, plan, move"]
       TSK["tasks<br/>deadlines, steps, reminders"]
       AG["agent<br/>Kubo: intents, tools, actions"]
       LLM["llm<br/>Gemini or Groq client"]
@@ -52,7 +56,7 @@ flowchart LR
       TALK["talk<br/>the orb's turns"]
     end
     DB[("SQLite<br/>~/.contextos/contextos.db")]
-    WATCH["Watched folders<br/>~/Downloads"]
+    WATCH["Your folders<br/>chosen in the app"]
     LIB["Library<br/>~/ContextOS"]
     OS["Operating system<br/>apps, default browser, notifications"]
   end
@@ -87,7 +91,8 @@ flowchart LR
 | Storage | SQLite through SQLModel / SQLAlchemy, WAL mode, foreign keys on | a single file, nothing to install |
 | Settings | pydantic-settings | environment variables and a `.env` file, typed |
 | AI | Gemini REST API or Groq's OpenAI-compatible API, called with httpx | free tiers, no vendor SDKs |
-| Reading files | PyMuPDF, Tesseract through pytesseract, python-docx, python-pptx | PDF text and page images, OCR for scans and photos, Office files |
+| Reading files | PyMuPDF, python-docx, python-pptx; for scans and photos, Tesseract through pytesseract when it is installed, else Windows' own text reader | PDF text and page images, Office files, OCR with nothing to install on Windows |
+| Sorting files | plain Python: TF-IDF word weights and a nearest-centroid match, plus codes, names and folders (`ingest/sorter.py`) | learns from a few dozen files in milliseconds, explains itself, needs no GPU, no library and no model file |
 | Background work | watchdog, Python threads | folder watching, scans, reminder checks |
 | Notifications | `notify-send` (Linux), `osascript` (macOS), plyer (Windows) | Kubo's reminders |
 | UI | React 19, React Router 7, Vite 8, TypeScript 6, Tailwind CSS 4; Gabarito, Figtree and JetBrains Mono fonts bundled through fontsource | single-page app styled by the design system in [DESIGN.md](DESIGN.md); Recharts 3 is installed for the Phase 04 charts |
@@ -96,10 +101,10 @@ flowchart LR
 | Desktop app | Tauri 2 in Rust: WebView2 on Windows, WebKitGTK on Linux; the `windows` crate for the keyboard hook | the tray, the talk key in every app and the orb on top, in a few MB on top of the browser engine Windows already has |
 | Quality | pytest, ruff, vitest, oxlint, tsc, `node --test` | one command per part, all must pass |
 
-Versions installed and tested on 30 October 2026: Python 3.13.5, FastAPI 0.162.0,
+Versions installed and tested on 22 December 2026: Python 3.13.5, FastAPI 0.162.0,
 Uvicorn 0.54.0, SQLModel 0.0.48, SQLAlchemy 2.1.6, Pydantic 2.14.2, httpx 0.28.1,
-PyMuPDF 2.0, watchdog 6.0.0, plyer 2.1.0, React 19.3.0, Vite 8.3.1,
-TypeScript 6.0.3, Tailwind CSS 4.3.3, Recharts 3.10.1, Node 22.17.0. The
+PyMuPDF 2.0, watchdog 6.0.0, plyer 2.1.0, faster-whisper 1.2.1, React 19.3.0, Vite
+8.3.1, TypeScript 6.0.3, Tailwind CSS 4.3.3, Playwright 1.65.1, Node 22.17.0. The
 desktop app was built on 17 December 2026 with Rust 1.100.1, Tauri 2.13.1 and
 WebView2 159.
 
@@ -110,6 +115,7 @@ The backend's heavier dependencies are opt-in extras in `backend/pyproject.toml`
 | `llm` | httpx | Gemini or Groq |
 | `ingest` | pymupdf, pytesseract, python-docx, python-pptx, watchdog | reading files, OCR, folder watching |
 | `reminders` | plyer | desktop notifications on Windows |
+| `voice` | faster-whisper, piper-tts, kokoro-onnx, onnxruntime, numpy | voices and ears on the laptop (models download later, with consent) |
 | `dev` | pytest, ruff, httpx, psutil | tests, lint, and the soak test's measurements |
 
 ## 5. Repository map
@@ -142,12 +148,14 @@ context.os/
 │   │   ├── frontend.py          where the built UI is, and its build id
 │   │   ├── browser.py           the bridge to the Chrome extension
 │   │   ├── live.py              tells open pages that the chat or the voice changed
-│   │   ├── api/                 routers: health, organize, subjects, files, tasks, chat, browser, events, diagnostics, voice, talk, live
-│   │   ├── ingest/              scanner, extract, ocr, classify, planner, pipeline, mover, jobs, watcher
+│   │   ├── api/                 routers: health, organize, folders, subjects, files, tasks, chat, browser, events, diagnostics, voice, talk, live
+│   │   ├── ingest/              finding and reading: folders, scanner, watcher, extract, ocr, winocr
+│   │   │                        the sorter: words, courses, syllabus, names, kinds, sorter, learning, classify
+│   │   │                        planning and moving: jobs, pipeline, planner, mover
 │   │   ├── tasks/               deadlines, service, steps, reminders
-│   │   ├── agent/               chat, exchange, trace, intents, tools, actions, apps, music, kubo, notify
+│   │   ├── agent/               chat, exchange, trace, intents, smalltalk, tools, actions, apps, music, kubo, notify
 │   │   ├── llm/                 base (retries, fallback, JSON), gemini, groq, cache, ratelimit
-│   │   ├── voice/               normalise, tts, stt, vad, hints, catalog, downloads, service, prefs, lab, audio, fake
+│   │   ├── voice/               normalise, hindi, tts, stt, vad, hints, catalog, downloads, setup, service, prefs, lab, audio, fake
 │   │   ├── talk/                the orb's turns (F2): turns, prefs, privacy, harness
 │   │   └── progress/            empty: Phase 04 goes here
 │   └── tests/                   pytest suites and fixtures
@@ -155,9 +163,9 @@ context.os/
 │   ├── src/
 │   │   ├── App.tsx              routes
 │   │   ├── pages/               Home, Chat, Dashboard, Organize, Files, Tasks, Settings, Diagnostics, VoiceLab, Orb, Quick
-│   │   ├── components/          Layout, Sidebar, MessageBox, ChatPanel, ErrorBoundary, Toaster, EventLog, Kubo, ui, UpdateBanner, VoiceSettings, TalkSettings, voice/ (the lab's parts), ...
-│   │   └── lib/                 api.ts (fetch wrapper and types), errors.ts, toast.ts, fileRows.ts, voice.ts, audio.ts, ears.ts, kuboVoice.ts, voiceApi.ts, pixelKubo.ts, prefs.ts, labels.ts, orb.ts, live.ts, shell.ts, hooks
-│   ├── e2e/                     Playwright: the main flows (flows.spec.ts), voice (voice.spec.ts), the orb (orb.spec.ts), perf/measure.mjs
+│   │   ├── components/          Layout, Sidebar, MessageBox, ChatPanel, ErrorBoundary, Toaster, EventLog, Kubo, ui, UpdateBanner, VoiceSettings, TalkSettings, organize/ (the plan's parts), voice/ (the lab's parts), ...
+│   │   └── lib/                 api.ts (fetch wrapper and types), errors.ts, toast.ts, fileRows.ts, plan.ts, voice.ts, audio.ts, ears.ts, kuboVoice.ts, voiceApi.ts, pixelKubo.ts, prefs.ts, labels.ts, orb.ts, live.ts, shell.ts, hooks
+│   ├── e2e/                     Playwright: the main flows (flows.spec.ts), sorting (organize.spec.ts), voice (voice.spec.ts), the orb (orb.spec.ts), perf/measure.mjs
 │   └── playwright.config.ts     four projects: light and dark, at 375 and 1440 px
 ├── browser-extension/           Kubo for Chrome: manifest.json, background.js, kubo.js, tests
 ├── desktop/                     Kubo's desktop app (F2)
@@ -165,7 +173,7 @@ context.os/
 │   ├── starting/                the "Kubo is starting" page shown until the server answers
 │   └── scripts/make_icons.mjs   draws the icons from the pixel Kubo
 ├── .github/workflows/ci.yml     every suite on Ubuntu and Windows, the desktop app's too
-├── docs/                        ARCHITECTURE.md (this file), PLAN.md, DESIGN.md, ASSISTANT.md, KUBO.md, prd/ (one PRD per phase)
+├── docs/                        ARCHITECTURE.md (this file), PLAN.md, DESIGN.md, ASSISTANT.md, KUBO.md, prd/ (one PRD per phase), images/ (the drawings and screenshots)
 ├── CLAUDE.md                    working rules for contributors (AGENTS.md points to it)
 └── .env.example                 the common settings, documented
 ```
@@ -189,16 +197,20 @@ context.os/
       tables, columns and indexes, after copying the database to
       `backups/before-update-*.db`. If anything fails, nothing changes and the
       server stops with a plain message (`MigrationError`);
-   4. gives every assignment already in the database its task
-      (`tasks.service.ensure_assignment_tasks`);
+   4. looks in the folders chosen in the app, if any, instead of `WATCH_DIRS`
+      (`folders.use_saved`), and gives every assignment already in the database
+      its task (`tasks.service.ensure_assignment_tasks`);
    5. starts housekeeping (`maintenance.py`): at once and then hourly, today's
       backup (seven kept), the event log trimmed, `PRAGMA optimize`, and, once,
       AI cache entries older than 90 days removed;
    6. if `REMINDERS_ENABLED`, starts the reminder thread, which checks at once
       and then every `REMINDER_CHECK_MINUTES` (15);
-   7. if `WATCH_ENABLED` and watchdog is installed, starts a folder watcher on
-      each `WATCH_DIRS` folder, `SCAN_MAX_DEPTH` levels deep and never inside
-      the library.
+   7. if `WATCH_ENABLED` and watchdog is installed, starts a watcher on each of
+      those folders, `SCAN_MAX_DEPTH` levels deep and never inside the library
+      (`watcher.restart_watcher`, called again when the student changes the
+      folders);
+   8. loads the chosen voice and ears in the background, if they run on the
+      laptop.
 3. `create_app` adds the localhost guard and, outside it, `RequestMonitor`;
    mounts the API under `/api`; and, when `frontend/dist` exists, serves the
    built UI: hashed files under `/assets` can be cached, and `index.html` is
@@ -230,6 +242,8 @@ erDiagram
   SUBJECT ||--o{ STUDYSESSION : "labels"
   DOCUMENT ||--o{ MOVELOG : "moves and undos"
   DOCUMENT ||--o{ TASK : "deadlines found in"
+  DOCUMENT ||--o| DOCWORDS : "its words, to learn from"
+  DOCUMENT ||--o{ COURSE : "a syllabus lists"
   TASK ||--o{ TASKSTEP : "to-do list"
 ```
 
@@ -239,7 +253,9 @@ alone.
 | Table | Holds | Key fields |
 |---|---|---|
 | `Subject` | the student's courses | `name` (unique), `code`, `aliases` (JSON list, e.g. `["DBMS", "BCS403"]`), `semester`, `color` |
-| `Document` | what ContextOS knows about each file | `sha256` (unique), `original_path`, `current_path`, `planned_path`, `doc_type`, `subject_id`, `title`, `semester`, `confidence`, `classified_by` (`rules` or the provider's name), `extraction` (`pdf`, `ocr`, `ocr_unavailable`, `docx`, `pptx`, `image`, `none`), `text_snippet` (first 500 characters), `status`, `error` |
+| `Document` | what ContextOS knows about each file | `sha256` (unique), `original_path`, `current_path`, `planned_path`, `doc_type`, `subject_id`, `title`, `semester`, `confidence`, `classified_by` (`rules` for Kubo's own sorter, `you`, or the provider's name), `extraction` (`pdf`, `ocr`, `ocr_unavailable`, `docx`, `pptx`, `image`, `none`), `text_snippet` (first 500 characters), `status`, `error`; for the sorter: `reason` (why it goes there, or stays), `solved` (an answered copy), `wanted` (you brought it back after Kubo left it), `sorter` (which version of the sorter last looked at it) |
+| `DocWords` | what Kubo learns from one file | `document_id`, `words` (its 120 commonest telling words and their counts), `direct` (the file says its subject itself), `kept` (its first 3,000 characters, only while it waits in the plan) |
+| `Course` | a course read in the student's syllabus | `code`, `name`, `semester`, `words`, `document_id`; it becomes a `Subject` when a file belongs to it |
 | `MoveLog` | every move, for undo | `batch_id`, `document_id`, `from_path`, `to_path`, `moved_at`, `undone` |
 | `Task` | assignments and reminders | `title`, `notes`, `subject_id`, `due_at`, `source` (`manual`, `chat`, `extracted`), `source_document_id`, `status`, `completed_at`, `reminded_days` |
 | `TaskStep` | one line of a to-do list | `task_id`, `text`, `done`, `position`, `written_by` (`you`, `rules` or the provider's name) |
@@ -248,10 +264,10 @@ alone.
 | `ChatMessage` | the conversation with Kubo | `role` (`user` or `kubo`), `text`, `payload` (JSON: actions, task and file cards, suggestions, who answered, context, feedback) |
 | `Event` | the event log: one chat turn and how it went | `at`, `source` (`typed`, `voice`, `orb`), `text`, `route` (`rules` or `ai`), `intent`, `actions`, `outcome` (`ok`, `failed`, `unclear`, `stopped`, `error`), `total_ms`, `stages` (JSON: each stage's time, the AI's attempts), `ai_requests`, `reply_id`, `feedback`, `correction`, `error_id` |
 | `ErrorRecord` | the latest unexpected errors, for Diagnostics (200 kept) | `at`, `error_id`, `source` (`server` or `app`), `where`, `kind`, `message` (keys and the home folder removed) |
-| `Setting` | key/value pairs | `voice` (the chosen voice and ears) and `talk` (the talk key and how Kubo answers) |
+| `Setting` | key/value pairs | `voice` (the chosen voice and ears), `talk` (the talk key and how Kubo answers), `folders` (where Kubo looks), `sorter` (what it has learned, for the card on Organize), `ask_ai` (may the AI see files Kubo can't place) |
 
 Enums: `DocType` is `notes`, `slides`, `assignment`, `question_paper`, `lab`,
-`syllabus`, `notice`, `other`. `DocStatus` is `new`, `planned`, `organized`,
+`project`, `syllabus`, `notice`, `research`, `other`. `DocStatus` is `new`, `planned`, `organized`,
 `skipped`. `TaskStatus` is `suggested`, `todo`, `done`, `dismissed`.
 
 Time rules:
@@ -272,75 +288,134 @@ Indexes for a big library: `Document.subject_id`, `Task.source_document_id`,
 and `ix_document_listing` on `(status, semester, subject_id, title, filename)`,
 which the Files list and its search read instead of the table.
 
-## 8. The organiser
+## 8. The file organiser
+
+![Found, read, clues weighed, decided, approved by you, moved to its own folder; and what teaches Kubo](images/sorting.svg)
+
+A scan runs in the background (`ingest/jobs.py`), started by a new file in one of
+the folders (after 3 quiet seconds), by "Scan now", by new folders, or by asking
+Kubo to organise. It writes a plan and touches no file.
 
 ```mermaid
 flowchart TD
-  NEW["A file lands in a watched folder"] -->|3 quiet seconds| JOB["Background scan"]
-  BTN["Scan button on the Organize page"] --> JOB
-  JOB --> WALK["Walk WATCH_DIRS up to SCAN_MAX_DEPTH, skipping the library"]
-  WALK --> SAME{"Same size and mtime as last time?"}
-  SAME -->|yes| SKIP["Unchanged: skip"]
-  SAME -->|no| HASH["sha256 of the content"]
-  HASH --> KNOWN{"Content already known?"}
-  KNOWN -->|same path| SKIP
-  KNOWN -->|other copy still exists| DUP["Reported as a duplicate, left alone"]
-  KNOWN -->|old path is gone| FOLLOW["Moved by you: follow it"]
-  KNOWN -->|no| READ["Read the opening text"]
-  READ --> RULES["Rules: type, subject, title, semester, deadlines"]
-  RULES --> SURE{"Confidence of 0.6 or more, or no AI set up?"}
-  SURE -->|yes| PLAN["Plan a destination"]
-  SURE -->|no| ASK["Ask the AI with a 1,500-character snippet"]
-  ASK --> PLAN
-  PLAN --> REVIEW["Organize page: you edit, skip or approve"]
-  PLAN --> TASKS["Deadlines become suggested assignments"]
-  REVIEW --> MOVE["Move, one MoveLog row per file"]
-  MOVE --> UNDO["Undo the batch any time"]
+  WALK["Walk the chosen folders, skipping the library"] --> KNOWN{"Seen before?"}
+  KNOWN -->|"same size and time, or same content"| SKIP["Skip, follow a file you moved, or report a duplicate"]
+  KNOWN -->|new| READ["Read the opening text; a syllabus is read first, and whole"]
+  READ --> R1{"Round 1: does it say its subject and semester itself?"}
+  R1 -->|"yes: a code, its name, its folder"| LEARN["Decided, and its words teach Kubo"]
+  R1 -->|no| R2["Round 2: words, the files around it, another version of it"]
+  LEARN --> R2
+  R2 -->|"up to 3 passes: each one settled can settle another"| R2
+  R2 --> SURE{"0.6 sure or more?"}
+  SURE -->|yes| PLAN["In the plan, with the reason"]
+  SURE -->|"no, and the AI may be asked"| R3["Round 3: the AI, once per file"]
+  SURE -->|"no AI"| CHECK["In the plan, marked: check this"]
+  SURE -->|"private, or nothing says college work"| LEFT["Left where it is"]
+  R3 --> PLAN
+  PLAN --> REVIEW["Organize page: tick, edit, leave or approve"]
+  CHECK --> REVIEW
+  REVIEW -->|"an edit teaches Kubo"| R2
+  REVIEW --> MOVE["Move, one MoveLog row per file; undo any time"]
 ```
+
+**Choosing folders** (`ingest/folders.py`, `api/folders.py`). The student picks up
+to 40 folders in the app; they are kept in the database and replace `WATCH_DIRS`.
+Kubo suggests folders that look like studies by their name or by the files in
+them, two levels deep in Documents, Desktop, OneDrive and Downloads, and says how
+many files each holds. A whole drive, the home folder, a system folder or the
+library is refused. Files of a folder taken off the list leave the plan and
+nothing else happens to them.
 
 **Finding files** (`ingest/scanner.py`). Supported: `.pdf`, `.docx`, `.pptx`,
 `.jpg`, `.jpeg`, `.png`. Skipped: hidden files, Office lock files (`~$...`),
 unfinished downloads (their suffix is not supported), empty files, files over
 200 MB, hidden folders and `node_modules`, `__pycache__`, `venv`, `.venv`,
-`site-packages`. The library itself is never scanned, even when it sits inside
+`site-packages`, and the pictures inside a program's folder (moving them would
+break it). The library itself is never scanned, even when it sits inside
 Downloads. Originals are processed before copies, so `notes.pdf` is kept and
 `notes (1).pdf` is the duplicate.
 
-**Reading** (`ingest/extract.py`, `ingest/ocr.py`). Only the opening of a file
-is read: the first 3 PDF pages, Word paragraphs plus the first 3 tables, the
-first 8 slides. A PDF with under 50 characters of text is treated as a scan and
-its first 2 pages are OCR'd at 200 dpi, when Tesseract is installed. Photos are
-OCR'd. Text is cleaned and cut to 6,000 characters. Password-protected and
-corrupt files are recorded with an error instead of stopping the scan.
+**Reading** (`ingest/extract.py`, `ocr.py`, `winocr.py`). Only the opening of a
+file is read: the first 3 PDF pages, Word paragraphs plus the first 3 tables, the
+first 8 slides, cut to 6,000 characters. A syllabus is read whole, up to 250
+pages, for its courses. A PDF with under 50 characters of text, or only a scanner
+app's mark, is a scan: its first 2 pages are read as pictures at 200 dpi, as
+photos are. Tesseract does it when installed; on Windows, Windows' own reader does
+otherwise (`Windows.Media.Ocr`, through one hidden PowerShell that gets the
+pictures over a pipe, never a file, and closes after a minute without work). What
+comes out of handwriting is mostly noise, so text that doesn't read like language
+is dropped (`legible`). Password-protected and corrupt files are recorded with an
+error instead of stopping the scan.
 
-**Classifying** (`ingest/classify.py`), rules first:
+**The sorter** decides three things about a file, each with a reason.
 
-- Type: keyword patterns for each type score 3 in the file name and 1 in the
-  first 3,000 characters; a `.pptx` adds 4 to slides. Confidence is
-  `min(1, top / 4)`, cut to 60% when the runner-up is within 2 points.
-- Subject: a subject's name, code or alias in the file name scores 1.0; hits in
-  the text score up to 0.8. Short aliases of 3 characters or less (`OS`, `CN`)
-  only count in the text when written in capitals. A near tie cuts the score to
-  60%.
-- Overall confidence is the average of the two, except that a notice or
-  syllabus with no subject uses its type confidence.
-- Title: the file name when it means something, otherwise the file's metadata
-  title, otherwise the first line of the text that names the document (skipping
-  letterhead lines), with the subject's short name in front.
-- Semester: "5th sem", "Semester V", "fifth semester" all become `Sem 5`.
+*Its subject* (`ingest/sorter.py`). `Knowledge` is built afresh for every scan
+from what Kubo knows: 98 common courses that ship with it (`courses.py`), the
+courses of the student's syllabus (`syllabus.py`), their subjects, and the words of
+their own files. It weighs these clues:
 
-Below 0.6 the AI is asked, unless the file has no text and a junk name
-(`scan0003.pdf`, `IMG_2026...`): then there is nothing to send. The AI's answer
-gets confidence 0.85 when it saw text and 0.4 when it only saw the file name, so
-the page says "check this". Subjects the AI names that do not exist yet are
-created with the next of 10 colours. A subject without a semester learns it from
-the first file that states one, and files already planned for it are re-planned.
+| Clue | How strong |
+|---|---|
+| A course code ("BCS403") | 0.97 in the file's name; in its text 0.95 near the top and 0.8 further down, shared out when several courses' codes are there |
+| The subject's name in the file's name | 0.9; a short name (`CN`) 0.8 in capitals, 0.65 otherwise |
+| The subject's name as a title at the top of the text | 0.85; a short name 0.7 |
+| Another version of a file it knows ("notes (1)", "notes final") | 0.75 |
+| Its words: a TF-IDF match with what each subject's files are about | up to 0.75 |
+| The other files in its folder, when 7 in 10 are about one subject | 0.65 to 0.8 |
+| The folder's own name | 0.7 |
+| The subject mentioned somewhere in the text | 0.35 to 0.6 |
+
+Clues of different kinds add up as `1 - (1 - a)(1 - b)...`, and a close second
+subject lowers the result. Short names of 3 letters or fewer (`OS`, `CN`) count in
+a text only in capitals. In a project report the text counts for less: it is about
+what the project does (a hostel, a library), not the course. The student's own
+names win over the syllabus, and the syllabus over the built-in list.
+
+*Its kind* (`ingest/kinds.py`). Signs in the name score 3 ("module 3" scores 2),
+clear signs in the text 2 and 0.75 for each more, weak ones 0.5, a folder called
+"question papers" 1.5; a `.pptx` adds 4 to slides. How sure is
+`top / (top + 1.5)`, cut to 65% when the second kind is within 1 point.
+
+*Whether to leave it alone* (`kinds.looks_private`): bills, receipts and tickets;
+bank and money papers; identity papers; medical papers; certificates and official
+letters; résumés. A college's own fee notice is a notice, not a bill. In a folder
+that isn't about studies, a file with no sign of college work is left alone too.
+The student can bring any of them back.
+
+The answer's confidence is 0.6 of the subject's and 0.4 of the kind's. From 0.6 on
+it is "sure". The title is the file's name when it means something, otherwise its
+metadata title, the biggest line of its first page or the first line that names
+the document, with the subject's short name in front. "5th sem", "Semester V" and
+"fifth semester" all become `Sem 5`; a course known from the syllabus brings its
+semester with it.
+
+**Learning** (`ingest/learning.py`). Kubo learns from files that say their subject
+themselves, from those the student approved, and from corrections, which win. It
+keeps the 120 commonest telling words of each file, never the file, and uses the 60
+newest files of each subject. Of a private-looking file it keeps only the name, and
+that it was left alone. A correction is applied at once to the other files waiting
+in the plan (`pipeline.look_again`, up to 60 files, well under a second), without
+the AI. After each scan `check` tests the sorter on the student's own files, by
+words alone, leaving each file out in turn; the Organize page shows the result.
+When `SORTER_VERSION` goes up, files still waiting in the plan are looked at again.
+
+**The AI, last** (`classify.ask_ai`). It is asked only when a provider is set up,
+the student hasn't switched it off (Organize, "Ask Gemini about a file Kubo can't
+place itself"), the sorter is under 0.6, the file doesn't look private and there is
+something to read or a name that says something. It gets the file's name, the
+sorter's guess, up to 60 of the student's subjects and courses, and the first 1,500
+characters. Its answer counts 0.85 when it saw text and 0.4 when it saw only the
+name, so the page says "check this". One file's answer can settle its neighbours.
+A subject the AI or a syllabus names is created with the next of 10 colours when a
+file belongs to it.
 
 **Planning** (`ingest/planner.py`). The destination is
 `LIBRARY_ROOT/<Semester or General>/<Subject or Unsorted>/<Type folder>/<Title>.<ext>`
-with type folders Notes, Slides, Assignments, Question Papers, Lab, Syllabus,
-Notices and Other. Characters no system allows are replaced, Windows' reserved
-names (`CON`, `NUL`, `COM1`...) are avoided, and a clash becomes `Title (2).pdf`.
+with type folders Notes, Slides, Assignments, Question Papers, Lab, Projects,
+Syllabus, Notices, Research Papers and Other. A notice, a syllabus or a paper about
+no single subject goes straight under its semester. Characters no system allows are
+replaced, Windows' reserved names (`CON`, `NUL`, `COM1`...) are avoided, and a clash
+becomes `Title (2).pdf`.
 
 **Moving and undoing** (`ingest/mover.py`). Only planned documents whose
 destination is inside the library are moved. An existing target is never
@@ -373,7 +448,8 @@ stateDiagram-v2
   `ensure_assignment_tasks` also runs at startup for older files. Answering the
   date makes it `todo`. Removing a task deletes it when you created it by hand;
   one found in a file or added in the chat is dismissed instead, so a rescan
-  never suggests it again.
+  never suggests it again. Kubo doesn't ask about an answered copy, a file it left
+  alone, or a sheet older than 45 days (`tasks.service.wants_a_date`).
 - **To-do steps** (`tasks/steps.py`), only when you ask: the AI writes 3 to 7
   short steps from the sheet's text. Without the AI, or if it fails, rules make
   one step per question line (`Q1`, `1.`, `(a)`), up to 8 steps including a
@@ -394,6 +470,7 @@ flowchart TD
   STEPS --> FIX{"A correction, like: not on YouTube, on Spotify?"}
   FIX -->|yes| REDO["Repeat the last search or play there"]
   FIX -->|no| RULES["Rules in agent/intents.py"]
+  RULES -->|"hi, thanks, how are you"| SMALL["Small talk: a line in your language, not the last one again"]
   RULES -->|clear match| TOOLS["Tools: open, play, search, assignments, files, organise"]
   RULES -->|no match, or vague like: search this| AI{"AI set up?"}
   AI -->|yes| PLAN["The AI returns a reply plus at most one action"]
@@ -407,13 +484,26 @@ flowchart TD
   play, search, organise, list assignments, mark one done, add one, find files,
   open something and "open it". Every pattern ignores case (a test enforces it)
   and keeps the student's casing, so "DBMS mini project" stays as typed. New
-  everyday commands go here, not into the AI prompt.
-- **The AI fallback** (`agent/chat.py`) gets today's date, up to 10 open
+  everyday commands go here, not into the AI prompt. The commonest Hinglish
+  commands are rules too: "calculator kholo", "YouTube pe lofi chalao", "aaj kya
+  due hai" (F6 adds the other verbs). "DBMS record due friday" adds a task, but a
+  question ("which record is due friday?", "record kab due hai") never does.
+- **Small talk** (`agent/smalltalk.py`) is rules too, so hello is instant and works
+  without AI: hello by the time of day, how are you, thanks, praise, who are you,
+  bye, good night. A line never comes twice in a row, a second hello within 10
+  minutes gets a short one, and the first after 3 hours brings the most urgent
+  deadline.
+- **The language** of an answer is the student's (`smalltalk.language`): English,
+  Hinglish or Hindi, for rules (`Tools.say` has every reply twice) and the AI alike.
+- **The AI fallback** (`agent/chat.py`) is told Kubo's character (short, warm, plain,
+  never "As an AI") and how to talk in the student's language, with examples in that
+  one only. It gets today's date, up to 10 open
   assignments, the subject names, what Kubo did last, and the last 10
   messages (each cut to 300 characters). It returns a `ChatPlan`: a reply and
   at most one action from the same allowlist. If the reply claims an action
-  ("Opening...") that it did not choose, Kubo says it cannot do that instead.
-  Quota and overload errors are told honestly ("busy" or "used up for today").
+  ("Opening...", "khol raha hoon") that it did not choose, Kubo says it cannot do
+  that instead. Quota and overload errors are told honestly ("busy" or "used up for
+  today").
 - **Context**: every reply records what it produced (a search, files,
   assignments, a page), so "open it", "mark it done" and corrections work. A
   message with several steps runs them in order, each seeing what the one
@@ -436,9 +526,9 @@ flowchart TD
   marks it stopped; the turn ends at its next safe point (before an AI request
   starts, before an action runs, before anything is saved), keeps nothing but
   its event, and answers 409. The app puts the words back in the box.
-- **Time**: no AI request starts after `CHAT_TURN_SECONDS` (45); the one
-  already running keeps its own timeout. Kubo then says the AI is taking too
-  long. No internet says so too (`LLMUnavailable.kind` is `offline`).
+- **Time**: a turn asks the AI for `CHAT_TURN_SECONDS` (45) at most in all. A model
+  with a backup gets 8 seconds to answer, then the next one is asked. When the time
+  is up Kubo says the AI is taking too long. No internet says so too (`LLMUnavailable.kind` is `offline`).
 - **Feedback**: thumbs up or down on a reply, and "That's not what I meant",
   which saves the one-line answer on the reply and its event and sends it as
   the next message (`POST /chat/{id}/feedback`).
@@ -449,9 +539,9 @@ flowchart TD
 |---|---|---|---|
 | Start an app | `systemd-run --user`, so it runs in the desktop session (a sandboxed parent would make snap apps fail); otherwise a detached process | a new process | a detached process |
 | Open a link or file | `xdg-open` | `os.startfile` | `open` |
-| Find an app | command names on PATH | `.exe` names on PATH, then the App Paths registry (Chrome, Firefox) | command names on PATH |
+| Find an app | command names on PATH | `.exe` names on PATH, the App Paths registry (Chrome, Firefox), its Start menu shortcut (Discord, Telegram), then its Microsoft Store entry (WhatsApp); else its website | command names on PATH |
 | Notifications | `notify-send` | plyer | `osascript` |
-| OCR | `tesseract` on PATH | on PATH, else `Program Files\Tesseract-OCR`; `TESSERACT_CMD` overrides | `tesseract` on PATH |
+| OCR | `tesseract` on PATH | Tesseract on PATH, in `Program Files\Tesseract-OCR` or at `TESSERACT_CMD`; otherwise Windows' own reader | `tesseract` on PATH |
 
 macOS code paths exist but are unverified. A launch that dies within one second
 on Linux raises `LaunchFailed`, and Kubo says it did not open.
@@ -505,11 +595,13 @@ browser's own voice gets its words from `/voice/say-text` and speaks them with
 utterances); it prefers an en-IN or female voice. Any other voice is made by
 the server: `/voice/speak` (`voice/service.py`) splits the reply into
 sentences, normalises each (`voice/normalise.py`: dates, times, codes, file
-names, numbers, the student's pronunciations), sends a Hinglish sentence to the
-Hindi voice when one is set (in Devanagari, when that voice needs it) and
-streams 16-bit PCM at 24 kHz, sentence by sentence. `lib/audio.ts`
-`playStream` plays each piece as it arrives with Web Audio, and Stop silences it
-at once. If the chosen voice can't speak (not downloaded, no internet), the
+names, numbers, the student's pronunciations), sends a Hinglish reply to the
+Hindi voice when one is set (in Devanagari, when that voice needs it:
+`voice/hindi.py` writes out the verbs) and streams 16-bit PCM at 24 kHz, sentence
+by sentence. One voice says a whole reply, even with an English title in it. A
+slow voice gets long sentences in pieces, cut at their commas, and what was said
+lately is kept in memory (30 MB). `lib/audio.ts` `playStream` plays each piece as
+it arrives with Web Audio, and Stop silences it at once. If the chosen voice can't speak (not downloaded, no internet), the
 browser's voice says the reply instead.
 
 **Listening.** With Chrome's recogniser (the default) the mic uses
@@ -521,8 +613,9 @@ has had one) and streams it over the WebSocket `/voice/listen`; the server
 notices where each utterance ends
 (`voice/vad.py`: Silero VAD from faster-whisper's ONNX file, or loudness when
 the engines are not installed), turns it into text with the student's
-vocabulary as hints (`voice/hints.py`: subjects, codes, aliases, apps, command
-words) and corrects names heard nearly right. Either way the mic stays on until
+vocabulary as hints (`voice/hints.py`: command words, subjects, codes, aliases
+and apps, then a few Hinglish commands to write like) and corrects names heard
+nearly right. Either way the mic stays on until
 you tap stop, and speech only fills the message box: it is never sent by
 itself.
 
@@ -540,7 +633,9 @@ and, for Hinglish, a laptop Hindi voice, Kokoro's Alpha first
 revisions with each file's size and hash. One downloads only after the student
 agrees to its name, size, source and licence (the API refuses without
 `{"agree": true}`), into `DATA_DIR/models/<id>`, resuming after a drop and
-checking every file before it is used.
+checking every file before it is used. `voice/setup.py` gets the recommended set
+after one yes (Piper Alba, Kokoro for Hinglish, Whisper base) and switches to it
+when the last file arrives; its card in Settings is still to come.
 
 **The voice lab** (`/settings/voice-lab`, `voice/lab.py`) records the
 student's commands as 16 kHz WAVs in `DATA_DIR/voice/clips` (with Chrome's
@@ -592,7 +687,7 @@ sequenceDiagram
 | The key | `keys.rs` | a pure state machine: which presses are Kubo's and which belong to the app (unit tested) |
 | Windows | `win.rs` | the low-level keyboard hook on its own thread (a mouse hook only while a press is pending), replaying held keys with `SendInput`, the quick-type hotkey, the check that another app hasn't taken the key, the full-screen check, sleep, resume, lock and unlock, showing the orb without activating it, the mic permission |
 | Linux | `other.rs` | Ctrl+Alt+Space through Tauri's global-shortcut plugin (press and release) |
-| The orb's place | `orb.rs`, `store.rs` | bottom right of the work area, so never over the taskbar; where the student left it (`kubo.json` in the app's config folder), kept on screen |
+| The orb's place | `orb.rs`, `store.rs` | bottom right of the work area, so never over the taskbar; where the student left it (`shell.json` in the app's config folder), kept on screen |
 | The orb | `/orb`: `pages/Orb.tsx`, `lib/orb.ts` | the WebSocket `/api/talk/orb`: opens the mic when told and streams it, shows the state with `PixelKubo`, the words as they come, the reply and one compact card; plays Kubo's voice; clicking opens the chat, Esc cancels. Idle, it is hidden and its animations pause |
 | Quick type | `/quick`: `pages/Quick.tsx` | Ctrl+Alt+K by default: a one-line box in the middle of the screen; Enter sends (`POST /api/talk/type`), Esc closes; the answer shows in the orb |
 | The turns | `backend/src/contextos/talk/turns.py` | `TurnManager`, the one copy of what the orb shows: idle, arming, listening, thinking, speaking, done, failed or needs you |
@@ -683,11 +778,11 @@ not been tried on a Linux desktop yet.
 | `/` | Home | chat-first: the greeting, the message box with Kubo on it, and cards for the next deadline, the files to sort and the last chat; a question asked here is sent on `/chat` |
 | `/chat` | Chat | the full conversation |
 | `/dashboard` | Dashboard | the day as a stack of bands (greeting, Kubo's briefing, files to organise, the library); assignment counts; what is coming up |
-| `/organize` | Organize | scan, review and edit the plan, approve, skip, undo recent batches |
+| `/organize` | Organize | choose the folders (with Kubo's suggestions), scan, the plan by semester and subject with the reason under each file, tick the sure ones, edit, leave, move, undo recent batches; the files left where they are, with "Bring back"; what Kubo has learned, and whether it may ask the AI. The parts are in `components/organize/`, the grouping in `lib/plan.ts` |
 | `/files` | Files | the organised library by semester; open a file; `?subject=` filters it (the sidebar's subjects link here). Paged and searched on the server, 60 at a time; only the rows on screen are drawn (`@tanstack/react-virtual`, rows built by `lib/fileRows.ts`) |
 | `/tasks` | Assignments | Kubo's questions, assignments soonest first, to-do lists |
 | `/progress` | placeholder | "Phase 4" |
-| `/settings` | Settings | your name, subjects, setup status, Kubo's voice and ears (where they run, tests, pronunciations), talking from anywhere (the key and its hold, hold or tap, speaking, the quick-type key, the desktop app's state, Windows' mic access), the extension (with a warning when the port is not 8000), a test notification, the event log (see, export, delete), a link to Diagnostics |
+| `/settings` | Settings | your name, the folders Kubo looks in, subjects, setup status, Kubo's voice and ears (where they run, tests, pronunciations), talking from anywhere (the key and its hold, hold or tap, speaking, the quick-type key, the desktop app's state, Windows' mic access), the extension (with a warning when the port is not 8000), a test notification, the event log (see, export, delete), a link to Diagnostics |
 | `/settings/voice-lab` | Voice lab | download voices and ears (with consent), record your commands, compare and rate voices, run the bake-off, the results table and the suggested defaults |
 | `/orb` | the orb | drawn in the desktop app's always-on-top window, outside the sidebar layout (section 13) |
 | `/quick` | quick type | the desktop app's one-line command box |
@@ -732,15 +827,19 @@ All routes are under `/api`.
 
 | Method and path | Does |
 |---|---|
-| `GET /health` | status, version, build id, system, AI provider and model, OCR and its install command, watcher, notifications, extension, port, the database's check, folders |
+| `GET /health` | status, version, build id, system, the AI in use and its model or why it is off, OCR and its install command, watcher, notifications, extension, port, the database's check, folders |
 | `GET /organize/status` | the scan job's progress and last report |
 | `POST /organize/scan` | start a scan (`?wait=true` runs it inline, for tests) |
-| `GET /organize/plan` | documents with a status (`planned` by default) |
-| `PATCH /organize/documents/{id}` | change subject, type, title or semester; re-plans |
+| `GET /organize/plan` | the plan; with `?status=skipped`, the files left where they are |
+| `PATCH /organize/documents/{id}` | say what a file is (subject, type, title, semester): re-plans it, and looks at the ones like it again (`also`: how many changed) |
+| `GET /organize/sorter`, `PUT /organize/sorter` | what Kubo has learned and how well it does; may the AI see files it can't place |
 | `POST /organize/apply` | move the given documents |
 | `POST /organize/skip`, `POST /organize/unskip` | leave files where they are, or bring them back |
 | `GET /organize/batches` | recent move batches |
 | `POST /organize/undo/{batch_id}` | put a batch back |
+| `GET /folders`, `PUT /folders` | the folders Kubo looks in; choose them (starts a scan) |
+| `GET /folders/suggestions` | folders that look like studies, with their number of files |
+| `GET /folders/inside` | the folders inside one, to pick by hand |
 | `GET /subjects`, `POST /subjects` | list, add |
 | `PUT /subjects/{id}`, `DELETE /subjects/{id}` | edit; forget (files keep their place) |
 | `GET /files` | organised documents, a page at a time (`q`, `subject`, `doc_type`, `offset`, `limit`), with the count of each semester and subject |
@@ -766,6 +865,7 @@ All routes are under `/api`.
 | `POST /voice/transcribe` | one WAV utterance to text (`?ears=` to pick) |
 | `WS /voice/listen` | the mic as it comes; answers with the text of each utterance |
 | `GET /voice/models`, `POST /voice/models/{id}/download`, `POST /voice/models/{id}/cancel`, `DELETE /voice/models/{id}` | the models; download (needs `{"agree": true}`), pause, remove |
+| `POST /voice/setup`, `POST /voice/setup/pause` | the recommended voices and ears in one step (needs `{"agree": true}`); pause it |
 | `GET /voice/lab` | the lab: clips, suggestions, lines, ratings, the results table, the bake-off's progress |
 | `POST /voice/lab/clips`, `PATCH /voice/lab/clips/{id}`, `GET /voice/lab/clips/{id}/audio`, `DELETE /voice/lab/clips/{id}`, `DELETE /voice/lab/clips` | record (a raw WAV body), label, play, delete one, delete all |
 | `POST /voice/lab/ratings`, `POST /voice/lab/run`, `POST /voice/lab/run/stop`, `GET /voice/lab/report` | rate a voice, run and stop the bake-off, the results as Markdown |
@@ -776,7 +876,7 @@ All routes are under `/api`.
 | `WS /talk/orb` | the orb's page: the mic's audio, its mic and voice events, when "listening" is on screen; back come the state, mic open or closed, and what to say |
 | `WS /live` | open pages hear that the chat or the voice changed |
 
-That is 60 HTTP endpoints and five WebSockets. Interactive docs are at
+That is 68 HTTP endpoints and five WebSockets. Interactive docs are at
 `http://127.0.0.1:8000/docs` while the server runs.
 
 ## 16. The AI layer
@@ -785,8 +885,9 @@ That is 60 HTTP endpoints and five WebSockets. Interactive docs are at
 
 - **A chain of models** (`GEMINI_MODEL`, then `GEMINI_FALLBACK_MODEL=a,b,c`):
   free quotas are per model, so each model adds a day's worth of requests. A
-  busy model is skipped at once for the next and rests for 60 seconds; only the
-  last model in the chain is retried (2, 4, 8... seconds, at most 30).
+  busy model is skipped at once for the next and rests 1 minute, then 2, 4 and so
+  on up to 15 while it stays busy; only the last model in the chain is retried (2,
+  4, 8... seconds, at most 30).
 - **Quota**: a 429 asking to wait more than 30 seconds means the day's quota is
   used up; that model is left alone until it resets (at most 24 hours).
 - **Rate limit**: requests to each model are spaced evenly, at most
@@ -800,8 +901,11 @@ That is 60 HTTP endpoints and five WebSockets. Interactive docs are at
   model could be reached at all) or `slow` (the chat turn ran out of time),
   and Kubo tells the student which.
 - **Inside a chat turn**: each request is recorded for the event log, Stop is
-  honoured before a request starts, and no request starts after
+  honoured before a request starts, up to 3 requests may go ahead of the even
+  spacing, a model with a backup gets 8 seconds, and no request outlives
   `CHAT_TURN_SECONDS`.
+- **Steady for files, livelier for talk**: temperature 0.2 when sorting, 0.7 in the
+  chat.
 - **For Diagnostics**: `status()` says which models are ready, busy or out of
   quota; Groq's "requests left today" headers are kept; `ping()` asks for one
   word without the cache.
@@ -812,7 +916,7 @@ That is 60 HTTP endpoints and five WebSockets. Interactive docs are at
 
 | Feature | When the AI is asked | What it receives | Without the AI |
 |---|---|---|---|
-| Sorting a file | rules are under 0.6 confident and there is something to send | file name, the rules' guess, subject list, first 1,500 characters | the rules' answer, marked "check this" when unsure |
+| Sorting a file | Kubo's sorter is under 0.6 sure, the file doesn't look private, and the student hasn't switched it off; once per file | file name, the sorter's guess, the subject list, first 1,500 characters | the sorter's answer, marked "check this" when unsure |
 | To-do list | only when you press the button | title, subject, due date, first 1,500 characters of the sheet | one step per question found |
 | Chat | rules did not handle the message, or it was vague | see section 10 | Kubo lists what it can do |
 | Music names | a play request naming an artist or song | the request only | the request as typed |
@@ -830,7 +934,11 @@ That is 60 HTTP endpoints and five WebSockets. Interactive docs are at
   the database, and error messages never echo a request.
 - **Files** are only moved, never overwritten or deleted, and only into the
   library. Opening a file is allowed inside the library and watched folders
-  only.
+  only. Kubo looks only in the folders the student chose; a whole drive, the home
+  folder and system folders can't be chosen.
+- **Private papers** (bills, bank and medical papers, IDs, certificates, résumés)
+  are left where they are. Their text is not kept, and they are never sent to the
+  AI.
 - **No shell.** The chat can only reach the allowlisted actions.
 - **The desktop app** opens only the app's own pages and Windows' microphone
   settings, gives the mic only to the server's origin, never takes the focus and
@@ -850,7 +958,7 @@ That is 60 HTTP endpoints and five WebSockets. Interactive docs are at
 | What | Stays on the laptop | Leaves it |
 |---|---|---|
 | Files | always | never |
-| Document text | the first 6,000 characters are read; 500 are stored | up to `LLM_SNIPPET_CHARS` (1,500) per file, only when the AI is asked and set up |
+| Document text | the first 6,000 characters are read; 500 and the commonest words are stored, and 3,000 while a file waits in the plan | up to `LLM_SNIPPET_CHARS` (1,500) with the file's name, only when the AI is set up and Kubo can't place the file itself (a switch on Organize turns that off), or when you ask for a sheet's to-do list |
 | Chat | all of it, in SQLite | the AI fallback's context (section 10), only when set up |
 | Event log, errors, logs | always | never |
 | Voice | replies are spoken by the browser, or the laptop's own voice; laptop ears hear you on the laptop; the voice lab's recordings; the orb's audio, heard and then dropped | Chrome's recogniser sends the mic's audio to Google; an online voice or ears (only when chosen) gets what Kubo says or hears; the lab sends recordings only to the online ears ticked for a bake-off |
@@ -866,49 +974,49 @@ Every setting has a default; `.env.example` documents the common ones.
 |---|---|---|
 | `DATA_DIR` | `~/.contextos` | database and AI cache |
 | `LIBRARY_ROOT` | `~/ContextOS` | where organised files go |
-| `WATCH_DIRS` | `~/Downloads` | folders to scan, comma-separated |
+| `WATCH_DIRS` | `~/Downloads` | folders to scan, comma-separated, until the student chooses folders in the app |
 | `WATCH_ENABLED` | `true` | scan when a file lands |
 | `SCAN_MAX_DEPTH` | `3` | how deep a scan looks inside each folder |
 | `DATE_ORDER` | `DMY` | how to read `04/05/2026` |
 | `REMINDER_DAYS` | `5,3` | days before a deadline to remind |
 | `REMINDERS_ENABLED` | `true` | run the reminder thread |
 | `REMINDER_CHECK_MINUTES` | `15` | how often it checks |
-| `LLM_PROVIDER` | `none` | `none`, `gemini` or `groq` |
-| `GEMINI_API_KEY` | empty | |
-| `GEMINI_MODEL` | `gemini-3.5-flash` | |
-| `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash-lite,gemini-flash-lite-latest` | tried in order |
+| `LLM_PROVIDER` | `none` | `none`, `gemini` or `groq`, in any case; anything else leaves the AI off |
+| `GEMINI_API_KEY` | empty | needed for `gemini`; while it is empty the AI stays off |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | the quickest one with a big free quota |
+| `GEMINI_FALLBACK_MODEL` | `gemini-3.1-flash-lite,gemini-3.5-flash,gemini-flash-lite-latest` | tried in order |
 | `GEMINI_THINKING_LEVEL` | `minimal` | `minimal`, `low`, `medium`, `high`, or empty |
-| `GROQ_API_KEY` | empty | |
+| `GROQ_API_KEY` | empty | needed for `groq`; while it is empty the AI stays off |
 | `GROQ_MODEL` | `llama-3.3-70b-versatile` | |
 | `GROQ_FALLBACK_MODEL` | `llama-3.1-8b-instant` | |
 | `LLM_SNIPPET_CHARS` | `1500` | characters of a document sent to the AI |
 | `LLM_REQUESTS_PER_MINUTE` | `10` | per model |
 | `LLM_MAX_RETRIES` | `2` | retries on the last model in the chain |
 | `LLM_TIMEOUT_SECONDS` | `60` | per request |
-| `CHAT_TURN_SECONDS` | `45` | no AI request starts after this in a chat turn |
+| `CHAT_TURN_SECONDS` | `45` | the most a chat turn asks the AI for, all requests together |
 | `EVENT_LOG_ENABLED` | `true` | keep the event log |
 | `EVENT_LOG_DAYS` | `90` | days the event log is kept |
 | `EVENT_LOG_MAX_ROWS` | `50000` | rows the event log keeps at most |
 | `BACKUP_KEEP` | `7` | daily database backups kept in `DATA_DIR/backups` |
-| `TESSERACT_CMD` | empty | `tesseract.exe` when it is neither on PATH nor in Program Files |
+| `TESSERACT_CMD` | empty | `tesseract.exe` when it is neither on PATH nor in Program Files; Windows reads scans without it |
 | `HOST`, `PORT` | `127.0.0.1`, `8000` | where the server listens; the extension and the desktop app only know 8000 |
 
-The talk settings (the key, its hold, speaking) are chosen in Settings and kept
-in the database. The desktop app reads `KUBO_ATTACH`, `KUBO_BACKEND` and
+The folders, the voice and ears, the talk settings (the key, its hold, speaking)
+and whether the AI may see files are chosen in the app and kept in the database. The desktop app reads `KUBO_ATTACH`, `KUBO_BACKEND` and
 `KUBO_TEST_MEDIA`, for development only (section 13).
 
 ## 19. Testing and quality
 
 | Part | Command (from the part's folder) | Tests |
 |---|---|---|
-| Backend | `python -m pytest -q` | 499 (one skips when Tesseract is not installed); the voice and talk suites use the test voice and ears, never a model, the mic or a key, even with the `voice` extra installed; `test_talk.py` runs 500 orb turns from recorded audio |
+| Backend | `python -m pytest -q` | 785 (one skips when Tesseract is not installed); the sorter's use made-up files of several branches; the voice and talk suites use the test voice and ears, never a model, the mic or a key, even with the `voice` extra installed; `test_talk.py` runs 500 orb turns from recorded audio |
 | Backend lint | `ruff check src tests scripts` | |
-| Frontend | `npm test` (vitest) | 78, for the pure helpers: voice, listening (Chrome's and Kubo's ears), audio (PCM and WAV, one recording context for the page's life), the voice a mode picks, dates, the pixel Kubo's frames, the greeting, API errors, the Files rows, the orb's states |
+| Frontend | `npm test` (vitest) | 83, for the pure helpers: the plan's folders, voice, listening (Chrome's and Kubo's ears), audio (PCM and WAV, one recording context for the page's life), the voice a mode picks, dates, the pixel Kubo's frames, the greeting, API errors, the Files rows, the orb's states |
 | Frontend types and build | `npm run build` (tsc, then Vite) | |
 | Frontend lint | `npm run lint` (oxlint) | no warnings |
 | Extension | `node --test browser-extension/*.test.mjs` (from the repo root) | 13 |
 | Desktop app | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (from `desktop/src-tauri`) | 32 on Windows: the key's state machine, the orb's place, the settings file, the server's messages, the supervisor |
-| End to end | `npm run build && npm run e2e` (Playwright, the installed Chrome, with Chrome's fake mic) | 12 flows × light and dark × 375 and 1440 px = 48; the orb's two hold the key over a pretend desktop app's socket |
+| End to end | `npm run build && npm run e2e` (Playwright, the installed Chrome, with Chrome's fake mic) | 19 flows × light and dark × 375 and 1440 px = 76; `E2E_PROJECT=phone-dark` runs one look by itself; the orb's two hold the key over a pretend desktop app's socket |
 | Speed | `scripts/make_big_fixture.py DIR`, then `scripts/bench.py DIR` and `node e2e/perf/measure.mjs URL` | F0's quality bar |
 | Talking | `scripts/talk_turns.py --turns 500` against `scripts/e2e_server.py 8765`; `scripts/soak.py --hours 8` (`--shell` adds the desktop app; a shorter run is also judged by where its memory is heading; it keeps Windows awake while it runs; it waits out a turn started on the laptop itself and lists it) | F2's quality bar |
 
@@ -916,9 +1024,9 @@ in the database. The desktop app reads `KUBO_ATTACH`, `KUBO_BACKEND` and
   and desktop app suites on Ubuntu and Windows for every push and pull request,
   and the end-to-end tests on Ubuntu (both systems nightly).
 - **End-to-end tests** start one server per project on fresh demo files with
-  the AI off (`scripts/e2e_server.py`, which adds the demo's four subjects and
-  the test voice and ears next to the real ones), and fail on any console error,
-  any sideways scrolling, or an error card.
+  the AI off (`scripts/e2e_server.py`, which adds the demo's four subjects, a study
+  folder with a syllabus to suggest, and the test voice and ears next to the real
+  ones), and fail on any console error, any sideways scrolling, or an error card.
   One test makes a card fail on purpose (a broken reply from the server) and
   checks the rest of the app still works.
 
@@ -928,6 +1036,8 @@ in the database. The desktop app reads `KUBO_ATTACH`, `KUBO_BACKEND` and
 - The AI is replaced by a fake that returns fixed answers.
 - Nothing real is ever launched: tests replace `_spawn` and
   `_open_with_system`, pretend to be systemd, or use a pretend Windows registry.
+  No test looks for the laptop's own apps or starts Windows' reader
+  (`no_real_apps` and `no_windows_reader` in `conftest.py`).
 - The whole suite passes on Linux and on Windows.
 - Nothing presses a real key or opens the real mic: the talk tests and scripts
   play a pretend shell and orb (`talk/harness.py`), the browser tests use
@@ -938,6 +1048,12 @@ in the database. The desktop app reads `KUBO_ATTACH`, `KUBO_BACKEND` and
 
 These are true of the code today; [PLAN.md](PLAN.md) schedules the fixes.
 
+- Kubo knows where a file belongs, not what it says: questions about the inside of
+  the notes go to the AI's own knowledge until phase 06.
+- A file can't be corrected once it has moved, only by undoing its batch.
+- The sorter was tuned on one student's folders. It reads English course words;
+  handwriting and notes in other languages are sorted by their name, their folder
+  and the files around them.
 - The extension only connects to port 8000 (`background.js` and the manifest's
   host permissions); Settings and the log warn when `PORT` is another.
 - `StudySession` and the `session` activity kind exist but nothing uses them

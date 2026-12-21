@@ -79,7 +79,7 @@ flowchart LR
 |---|---|---|---|
 | Wake | know you are talking to Kubo | a global hotkey; a wake word ("Hey Kubo") detected on the laptop with openWakeWord | a mic button in the chat |
 | Listen | notice when you stop talking, turn speech into text | Silero VAD for start and end of speech; speech-to-text streamed while you talk | Chrome's own recogniser (Chrome only; audio goes to Google) |
-| Understand | turn words into actions | rules first (instant, offline); the AI with a fixed list of tools for the rest | rules in `agent/intents.py`, English only; the AI picks at most one action (`agent/chat.py`) |
+| Understand | turn words into actions | rules first (instant, offline); the AI with a fixed list of tools for the rest | rules in `agent/intents.py`, in English and, since F2, the commonest Hinglish commands (open, play, what's due); the AI picks at most one action (`agent/chat.py`) |
 | Act | do it | the control ladder in section 4.3 | apps, sites and files through `agent/actions.py`; one Kubo tab per site through the extension |
 | See | know what is in front of you | the active window and app, Chrome's tab and page text, the reader's page | the last thing Kubo did (`Reply.context`) |
 | Speak | answer in a clear voice | text-to-speech, sentence by sentence, stops when you talk | the browser's `speechSynthesis` |

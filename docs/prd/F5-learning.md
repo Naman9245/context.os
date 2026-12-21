@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | proposed, 30 November 2026 |
+| Status | proposed, 30 November 2026. The first part, a sorter that learns, was built early on 22 December 2026 (see "Built early") |
 | Size | M to L (two to four weeks of part-time work), after a few weeks of real use |
 | Needs | F2 and F4, and the data F0's event log has gathered |
 | Takes over | ASSISTANT.md V3's "Hey Kubo" |
@@ -25,6 +25,26 @@ learns your way of talking without sending your data away.
   sure they stay fixed.
 - What is realistic, and what is not, is set out in the index (section 2): a
   model like Claude or Gemini cannot be trained here, but these small ones can.
+
+## Built early, 22 December 2026: the sorter
+
+The first thing Kubo learned is to put files where they belong. It is trained on
+the laptop, from the student's own files, in seconds, with nothing sent away. How
+it works is in [ARCHITECTURE.md section 8](../ARCHITECTURE.md#8-the-file-organiser).
+
+- **What it learns from**: about 100 common courses that ship with Kubo; the
+  student's syllabus (codes, names, semesters, words); the files already sorted;
+  and every correction, which counts most.
+- **How it is tested**: `learning.check` leaves out one file at a time and asks the
+  others where it goes. The result is on the Organize page ("What Kubo has
+  learned"). With words alone, no codes, names or folders, it got 34 of 37.
+- **All clues together**: 81 of 81 study files right, against 6 of 84 for the rules
+  before it, and one file for the AI instead of 74
+  ([PLAN.md section 2](../PLAN.md#2-what-is-built) has the table and its limits).
+- **What this phase takes from it**: learn on the laptop, show the reason, show
+  the score, let a correction count at once, and keep the AI for what is left.
+  F5.6's rule holds here too: `SORTER_VERSION` says which files an older sorter
+  placed, so a better one looks at them again.
 
 ## Goals
 

@@ -221,6 +221,19 @@ make these numbers; the end-to-end test checks the first one on a real page.
   started on the laptop made the soak's next turn fail. The soak now waits for
   Kubo to be idle before each turn, and lists the turns it didn't start without
   counting them.
+- **Found by trying the "Done when" phrases (20 December 2026):** none of the
+  three worked by voice. The chat's rules knew no Hinglish, so without the AI
+  they were not understood, and a question with "due" in it was saved as a new
+  task ("which assignment is due tomorrow?" became one called "Which
+  assignment"), in English too, since before F2. The rules now know these
+  commands in Hinglish (open, play, what's due; the other verbs are F6), and a
+  question never adds a task. The laptop's ears needed a better hint, and Kubo's
+  Hinglish voice had a fault of its own: both are in
+  [F1's third run](F1-voice.md#third-run-20-december-2026-spoken-commands-in-hinglish).
+  Said by Kubo's own laptop voices and heard by Whisper base, "aaj kya due hai"
+  and "calculator kholo" now work 4 times of 4 and "YouTube pe lofi chalao" 2 of
+  4 (Kokoro says "lofi" as "loh-fee"). The first line of "Done when" stays open
+  until you have tried it yourself.
 
 ## Risks
 
