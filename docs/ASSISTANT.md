@@ -233,7 +233,7 @@ How Kubo decides, rules first as today:
 | Sent through WhatsApp | names like `IMG-20261112-WA0007.jpg`, `VID-…-WA…`, `AUD-…`, `PTT-…` |
 | Story | a short vertical video (9:16, a minute or less), measured with FFmpeg's ffprobe |
 | Voice note | short `.opus`, `.ogg` or `.m4a` audio, or WhatsApp's `PTT-` names |
-| Study photo | a photo of notes, a whiteboard or a notice: OCR reads it, today's classifier picks the subject, found deadlines become suggestions |
+| Study photo | a photo of notes, a whiteboard or a notice: OCR reads it, Kubo's sorter picks the subject, found deadlines become suggestions. Built on 22 December 2026 for the folders the student chose; a photo with no sign of studies, in itself or in its folder's name, is left alone |
 | Installer, archive | `.exe` and `.msi`; `.zip`, `.rar` and `.7z` |
 
 - An optional small image model (CLIP, run on the CPU without internet) can

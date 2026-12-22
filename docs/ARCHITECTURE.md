@@ -320,10 +320,10 @@ flowchart TD
 
 **Choosing folders** (`ingest/folders.py`, `api/folders.py`). The student picks up
 to 40 folders in the app; they are kept in the database and replace `WATCH_DIRS`.
-Kubo suggests folders that look like studies by their name or by the files in
-them, two levels deep in Documents, Desktop, OneDrive and Downloads, and says how
-many files each holds. A whole drive, the home folder, a system folder or the
-library is refused. Files of a folder taken off the list leave the plan and
+Kubo suggests folders whose names look like studies ("sem 4", "dbms lab",
+"question papers"), two levels deep in Documents, Desktop, OneDrive and Downloads,
+and says how many files each holds. A whole drive, the home folder, a system folder
+or the library is refused. Files of a folder taken off the list leave the plan and
 nothing else happens to them.
 
 **Finding files** (`ingest/scanner.py`). Supported: `.pdf`, `.docx`, `.pptx`,
