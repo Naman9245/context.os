@@ -17,6 +17,7 @@ from sqlmodel import Session
 
 from contextos.config import get_settings
 from contextos.db import get_engine
+from contextos.ingest.learning import asks_ai
 from contextos.ingest.pipeline import scan
 from contextos.llm import get_llm
 from contextos.models import utcnow
@@ -30,6 +31,7 @@ class JobState:
     done: int = 0
     total: int = 0
     current: str = ""
+    doing: str = "read"  # "read" the files, then ask the "ai" about the unclear ones
     started_at: datetime | None = None
     finished_at: datetime | None = None
     report: dict | None = None
@@ -60,17 +62,18 @@ class ScanJob:
             threading.Thread(target=self._run, name="contextos-scan", daemon=True).start()
         return True
 
-    def _progress(self, done: int, total: int, current: str) -> None:
+    def _progress(self, done: int, total: int, current: str, doing: str) -> None:
         with self._lock:
-            self._state.done, self._state.total, self._state.current = done, total, current
+            self._state.done, self._state.total = done, total
+            self._state.current, self._state.doing = current, doing
 
     def _run(self) -> None:
         while True:
             report, error = None, None
             try:
                 with Session(get_engine()) as session:
-                    report = asdict(scan(session, get_settings(), get_llm(),
-                                         progress=self._progress))
+                    llm = get_llm() if asks_ai(session) else None
+                    report = asdict(scan(session, get_settings(), llm, progress=self._progress))
             except Exception as e:
                 log.exception("scan failed")
                 error = str(e)[:300]

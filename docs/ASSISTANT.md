@@ -79,7 +79,7 @@ flowchart LR
 |---|---|---|---|
 | Wake | know you are talking to Kubo | a global hotkey; a wake word ("Hey Kubo") detected on the laptop with openWakeWord | a mic button in the chat |
 | Listen | notice when you stop talking, turn speech into text | Silero VAD for start and end of speech; speech-to-text streamed while you talk | Chrome's own recogniser (Chrome only; audio goes to Google) |
-| Understand | turn words into actions | rules first (instant, offline); the AI with a fixed list of tools for the rest | rules in `agent/intents.py`, English only; the AI picks at most one action (`agent/chat.py`) |
+| Understand | turn words into actions | rules first (instant, offline); the AI with a fixed list of tools for the rest | rules in `agent/intents.py`, in English and, since F2, the commonest Hinglish commands (open, play, what's due); the AI picks at most one action (`agent/chat.py`) |
 | Act | do it | the control ladder in section 4.3 | apps, sites and files through `agent/actions.py`; one Kubo tab per site through the extension |
 | See | know what is in front of you | the active window and app, Chrome's tab and page text, the reader's page | the last thing Kubo did (`Reply.context`) |
 | Speak | answer in a clear voice | text-to-speech, sentence by sentence, stops when you talk | the browser's `speechSynthesis` |
@@ -233,7 +233,7 @@ How Kubo decides, rules first as today:
 | Sent through WhatsApp | names like `IMG-20261112-WA0007.jpg`, `VID-…-WA…`, `AUD-…`, `PTT-…` |
 | Story | a short vertical video (9:16, a minute or less), measured with FFmpeg's ffprobe |
 | Voice note | short `.opus`, `.ogg` or `.m4a` audio, or WhatsApp's `PTT-` names |
-| Study photo | a photo of notes, a whiteboard or a notice: OCR reads it, today's classifier picks the subject, found deadlines become suggestions |
+| Study photo | a photo of notes, a whiteboard or a notice: OCR reads it, Kubo's sorter picks the subject, found deadlines become suggestions. Built on 22 December 2026 for the folders the student chose; a photo with no sign of studies, in itself or in its folder's name, is left alone |
 | Installer, archive | `.exe` and `.msi`; `.zip`, `.rar` and `.7z` |
 
 - An optional small image model (CLIP, run on the CPU without internet) can

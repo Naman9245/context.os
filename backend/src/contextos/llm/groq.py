@@ -46,16 +46,21 @@ class GroqProvider(LLMProvider):
                 "resets_in": headers.get("x-ratelimit-reset-requests"),
             }
 
-    def _request(self, model: str, system: str, prompt: str, json_mode: bool) -> str:
+    def _request(self, model: str, system: str, prompt: str, json_mode: bool, *,
+                 temperature: float, timeout: float | None) -> str:
         messages = [{"role": "user", "content": prompt}]
         if system:
             messages.insert(0, {"role": "system", "content": system})
-        body: dict = {"model": model, "messages": messages, "temperature": 0.2}
+        body: dict = {"model": model, "messages": messages, "temperature": temperature}
         if json_mode:
             body["response_format"] = {"type": "json_object"}
 
         try:
-            r = self._client.post(API, headers=self._headers, json=body)
+            r = self._client.post(
+                API, headers=self._headers, json=body,
+                timeout=httpx.USE_CLIENT_DEFAULT if timeout is None else timeout)
+        except httpx.ReadTimeout as e:  # it took the question and never answered
+            raise TransientLLMError(f"{model}: no answer in time") from e
         except httpx.TransportError as e:
             raise TransientLLMError(f"network error: {e}", network=True) from e
 

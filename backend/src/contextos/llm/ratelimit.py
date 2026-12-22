@@ -12,6 +12,7 @@ class RateLimiter:
 
     Even spacing (rather than a burst-then-wait bucket) is what free tiers
     tolerate best - they tend to count short windows. 0 disables limiting.
+    A call somebody is waiting for may go a few turns early (`ahead`).
     """
 
     def __init__(
@@ -27,13 +28,15 @@ class RateLimiter:
         self._next_free = 0.0
         self._lock = threading.Lock()
 
-    def acquire(self) -> None:
+    def acquire(self, *, ahead: int = 0) -> None:
+        """Wait for this call's turn, or go up to `ahead` turns early. Early calls still
+        take their turns, so the ones after them are spaced out again."""
         if self.interval == 0:
             return
         with self._lock:
             now = self._clock()
             start = max(now, self._next_free)
             self._next_free = start + self.interval
-        wait = start - now
+        wait = start - now - ahead * self.interval
         if wait > 0:
             self._sleep(wait)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel
 from sqlmodel import Session, select
@@ -35,6 +36,8 @@ class DocumentOut(BaseModel):
     semester: str | None
     confidence: float
     classified_by: str | None
+    reason: str | None  # why it is sorted there, or left where it is
+    left_by: Literal["kubo", "you"] | None  # who left it where it is, if anyone did
     extraction: str | None
     error: str | None
     status: DocStatus
@@ -68,7 +71,10 @@ def documents_out(session: Session, docs: list[Document]) -> list[DocumentOut]:
             planned_path=d.planned_path, destination=_relative(d.planned_path, root),
             doc_type=d.doc_type, subject_id=d.subject_id, subject=s.name if s else None,
             subject_color=s.color if s else None, title=d.title, semester=d.semester,
-            confidence=d.confidence, classified_by=d.classified_by, extraction=d.extraction,
+            confidence=d.confidence, classified_by=d.classified_by, reason=d.reason,
+            left_by=None if d.status != DocStatus.skipped else
+            "kubo" if d.left_by_kubo else "you",
+            extraction=d.extraction,
             error=d.error, status=d.status, deadlines=tasks.get(d.id, []),
             updated_at=d.updated_at,
         ))

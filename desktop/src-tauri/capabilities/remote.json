@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "kubo-pages",
+  "description": "Kubo's own pages, served by its server on this laptop: the orb sizes its window and is dragged by Kubo's face; the quick-type box hides itself. Nothing else.",
+  "windows": ["orb", "quick", "main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:8000/*", "http://localhost:8000/*"]
+  },
+  "permissions": ["allow-orb-layout", "allow-quick-hide", "core:window:allow-start-dragging"]
+}

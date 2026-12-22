@@ -504,7 +504,7 @@ class BakeOff:
         voice = service.voice(voice_id)
         one = prefs.model_copy(update={"voice": voice_id, "hindi_voice": None})
         try:
-            for _ in service.speak("Hello.", one):  # load the model first, untimed
+            for _ in service.speak("Hello.", one, remember=False):  # load it first, untimed
                 pass
         except VoiceUnavailable:
             pass
@@ -516,7 +516,7 @@ class BakeOff:
             first = None
             audio = 0
             try:
-                for pcm in service.speak(line["text"], one):
+                for pcm in service.speak(line["text"], one, remember=False):
                     if first is None:
                         first = (time.perf_counter() - started) * 1000
                     audio += len(pcm)

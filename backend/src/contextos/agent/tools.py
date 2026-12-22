@@ -2,7 +2,9 @@
 
 Every method returns a Reply with the text Kubo says, what it did, and
 any tasks or files to show as cards. Replies are written from real results
-(never from what the LLM imagined happened).
+(never from what the LLM imagined happened), in English or in Hinglish, whichever
+the student used. Kubo's gender is not decided, so the Hinglish ones say what
+happened ("Spotify khul raha hai"), not "khol raha hoon".
 """
 
 from __future__ import annotations
@@ -18,19 +20,23 @@ from sqlmodel import Session, select
 from contextos.agent import actions
 from contextos.agent.apps import (
     ENGINE_ALIASES,
+    App,
+    closest_app,
     find_app,
     find_site,
     installed_command,
+    installed_shortcut,
     search_url,
 )
 from contextos.agent.music import VIDEO_WORDS, music_query, resolve_name, same_name
 from contextos.config import Settings
-from contextos.ingest.classify import match_subject
-from contextos.ingest.pipeline import subject_refs
+from contextos.ingest.learning import subject_refs
+from contextos.ingest.sorter import Knowledge
 from contextos.llm import LLMProvider
 from contextos.models import DocStatus, DocType, Document, Subject, Task, TaskSource, TaskStatus
 from contextos.tasks.deadlines import parse_when
 from contextos.tasks.service import days_left, long_date, set_due, set_status
+from contextos.voice.normalise import to_devanagari
 
 
 @dataclass
@@ -60,19 +66,21 @@ SUGGESTIONS = ["What's due this week?", "Open Spotify", "Play lofi on YouTube",
                "Search black holes on Wikipedia", "Organise my files"]
 
 STOP = {"the", "my", "a", "an", "for", "of", "to", "and", "on", "in", "all", "me", "with",
-        "file", "files", "pdf", "pdfs", "document", "documents", "please"}
+        "file", "files", "pdf", "pdfs", "document", "documents", "please",
+        "ka", "ke", "ki", "mera", "mere", "meri"}  # "DBMS ke notes kholo"
 TYPE_WORDS = {
     DocType.notes: {"note", "notes"},
     DocType.question_paper: {"question", "questions", "paper", "papers", "qp", "pyq", "exam"},
     DocType.slides: {"slide", "slides", "ppt", "presentation", "lecture"},
     DocType.lab: {"lab", "manual", "record", "practical", "experiment"},
     DocType.assignment: {"assignment", "assignments", "homework"},
+    DocType.project: {"project", "projects", "report"},
+    DocType.research: {"research", "paper", "papers", "journal"},
     DocType.syllabus: {"syllabus"},
     DocType.notice: {"notice", "notices", "circular"},
 }
 # Words that only make sense with the conversation ("search me THIS") - the LLM's job.
 VAGUE = {"this", "that", "it", "these", "those"}
-
 
 
 def _norm(word: str) -> str:
@@ -93,19 +101,26 @@ def is_vague(query: str | None) -> bool:
 
 class Tools:
     def __init__(self, session: Session, settings: Settings, now: datetime,
-                 llm: LLMProvider | None = None):
+                 llm: LLMProvider | None = None, lang: str = "en"):
         self.session = session
         self.settings = settings
         self.now = now
         self.today = now.date()
         self.llm = llm
+        self.lang = lang  # smalltalk.Language: what the student is speaking
+
+    def say(self, english: str, hinglish: str) -> str:
+        """The reply in the language they used."""
+        if self.lang == "en":
+            return english
+        return to_devanagari(hinglish) if self.lang == "hi" else hinglish
 
     # -- apps, websites, web ------------------------------------------------------
 
-    @staticmethod
-    def _failed(what: str, error: Exception) -> Reply:
+    def _failed(self, what: str, error: Exception) -> Reply:
         """Say plainly that something did not open - never claim it did."""
-        return Reply(f"I tried to open {what}, but it closed straight away ({error}).",
+        return Reply(self.say(f"I tried to open {what}, but it closed straight away ({error}).",
+                              f"{what} khulte hi band ho gaya ({error})."),
                      actions=[{"label": f"Couldn't open {what}", "ok": False}])
 
     def open(self, target: str) -> Reply:
@@ -114,19 +129,7 @@ class Tools:
             return self.find_files(target.split(" ", 1)[1], open_best=True)
         app = find_app(target)
         if app is not None:
-            try:
-                how = actions.launch_app(app)
-            except actions.ActionNotAllowed as e:
-                return Reply(f"Sorry, {e}.", actions=[{"label": f"Open {app.name}", "ok": False}])
-            except actions.LaunchFailed as e:
-                return self._failed(app.name, e)
-            if how == "web":
-                return Reply(f"{app.name} isn't installed, so I opened it in your browser.",
-                             actions=[{"label": f"Opened {app.name} (web)", "ok": True,
-                                       "url": app.web}])
-            return Reply(f"Opening {app.name}!", actions=[{"label": f"Opened {app.name}",
-                                                           "ok": True}],
-                         context={"kind": "site", "where": app.key})
+            return self._launch(app)
         url = find_site(target)
         if url is not None:
             name = target if "." in target else target.title()
@@ -134,33 +137,58 @@ class Tools:
                 actions.open_url(url)
             except actions.LaunchFailed as e:
                 return self._failed(name, e)
-            return Reply(f"Opening {name}.", actions=[{"label": f"Opened {name}", "ok": True,
-                                                       "url": url}],
+            return Reply(self.say(f"Opening {name}.", f"{name} khul raha hai."),
+                         actions=[{"label": f"Opened {name}", "ok": True, "url": url}],
                          context={"kind": "site", "url": url,
                                   "where": ENGINE_ALIASES.get(target.lower())})
         found = self.find_files(target, open_best=True)
         if found.doc_ids:
             return found
-        return Reply(f"I don't know an app, website or file called “{target}”.",
+        app = closest_app(target)  # "views code": VS Code, as the ears heard it
+        if app is not None:
+            return self._launch(app)
+        return Reply(self.say(f"I don't know an app, website or file called “{target}”.",
+                              f"“{target}” naam ka koi app, website ya file nahi mili."),
                      suggestions=["Open Spotify", "Open YouTube", "Find my notes"],
                      unresolved=True)
 
+    def _launch(self, app: App) -> Reply:
+        try:
+            how = actions.launch_app(app)
+        except actions.ActionNotAllowed:
+            return Reply(self.say(f"{app.name} isn't on this laptop.",
+                                  f"{app.name} is laptop pe nahi hai."),
+                         actions=[{"label": f"Open {app.name}", "ok": False}])
+        except actions.LaunchFailed as e:
+            return self._failed(app.name, e)
+        if how == "web":
+            return Reply(self.say(
+                f"{app.name} isn't on this laptop, so I opened it in your browser.",
+                f"{app.name} is laptop pe nahi hai, toh browser mein khol diya."),
+                         actions=[{"label": f"Opened {app.name} (web)", "ok": True,
+                                   "url": app.web}])
+        return Reply(self.say(f"Opening {app.name}!", f"{app.name} khul raha hai!"),
+                     actions=[{"label": f"Opened {app.name}", "ok": True}],
+                     context={"kind": "site", "where": app.key})
+
     def search(self, query: str, where: str = "google") -> Reply:
         if is_vague(query) or query.strip().lower() in ("something", "anything"):
-            return Reply("What should I search for?", unresolved=True)
+            return Reply(self.say("What should I search for?", "Kya search karna hai?"),
+                         unresolved=True)
         label, url = search_url(where, query)
         try:
             actions.open_url(url)
         except actions.LaunchFailed as e:
             return self._failed("the browser", e)
-        return Reply(f"Searching {label} for “{query}”.",
+        return Reply(self.say(f"Searching {label} for “{query}”.",
+                              f"{label} pe “{query}” search ho raha hai."),
                      actions=[{"label": f"{label}: {query}", "ok": True, "url": url}],
                      context={"kind": "search", "query": query, "where": label.lower()})
 
     @staticmethod
     def _spotify_installed() -> bool:
         app = find_app("spotify")
-        return app is not None and installed_command(app) is not None
+        return app is not None and bool(installed_command(app) or installed_shortcut(app))
 
     def play(self, query: str, where: str | None = None, *, resolve: bool = True) -> Reply:
         """Music on Spotify when it is installed, videos (and everything else) on YouTube.
@@ -169,7 +197,8 @@ class Tools:
         ("hairstyle" -> "Harry Styles"); off when the LLM already chose the query.
         """
         if is_vague(query):
-            return Reply("What would you like me to play?", unresolved=True)
+            return Reply(self.say("What would you like me to play?", "Kya sunna hai?"),
+                         unresolved=True)
         heard = query
         video = bool(VIDEO_WORDS.search(query))
         if where is None:
@@ -178,7 +207,8 @@ class Tools:
             query = music_query(query)
         checked = resolve_name(query, self.llm) if resolve else query
         # Say so when a name was corrected, so a wrong guess is easy to spot and fix.
-        aside = "" if same_name(checked, query) else f" (I heard “{heard}”)"
+        aside = "" if same_name(checked, query) else self.say(f" (I heard “{heard}”)",
+                                                              f" (“{heard}” suna)")
         query = checked
         context = {"kind": "play", "query": query, "where": where}
         if where == "spotify":
@@ -187,9 +217,10 @@ class Tools:
                     actions.open_url(f"spotify:search:{quote(query)}")
                 except actions.LaunchFailed as e:
                     return self._failed("Spotify", e)
-                return Reply(f"Opening “{query}” in Spotify{aside}. Pick a playlist or song to "
-                             "start it.", actions=[{"label": f"Spotify: {query}", "ok": True}],
-                             context=context)
+                return Reply(self.say(
+                    f"Opening “{query}” in Spotify{aside}. Pick a playlist or song to start it.",
+                    f"Spotify pe “{query}” khul raha hai{aside}. Jo pasand ho, chala lo."),
+                    actions=[{"label": f"Spotify: {query}", "ok": True}], context=context)
             label, url = search_url("spotify", query)
         else:
             label, url = search_url("youtube", query)
@@ -197,7 +228,9 @@ class Tools:
             actions.open_url(url)
         except actions.LaunchFailed as e:
             return self._failed(label, e)
-        return Reply(f"Here's “{query}” on {label}{aside}. Pick one to start it.",
+        return Reply(self.say(
+            f"Here's “{query}” on {label}{aside}. Pick one to start it.",
+            f"{label} pe “{query}” khul raha hai{aside}. Jo pasand ho, chala lo."),
                      actions=[{"label": f"{label}: {query}", "ok": True, "url": url}],
                      context=context)
 
@@ -224,15 +257,18 @@ class Tools:
                 return self._open_doc(doc)
         if kind in ("search", "play"):
             return self._open_first_result(ctx)
-        return Reply("What should I open?", unresolved=True)
+        return Reply(self.say("What should I open?", "Kya kholna hai?"), unresolved=True)
 
     def _open_doc(self, doc: Document) -> Reply:
         try:
             actions.open_path(Path(doc.current_path),
                               [self.settings.library_root, *self.settings.watch_dirs])
         except (actions.ActionNotAllowed, actions.LaunchFailed, FileNotFoundError):
-            return Reply(f"I found “{doc.title}” but couldn't open it.", doc_ids=[doc.id])
-        return Reply(f"Opening “{doc.title}”.", doc_ids=[doc.id],
+            return Reply(self.say(f"I found “{doc.title}” but couldn't open it.",
+                                  f"“{doc.title}” mil gayi, par khul nahi rahi."),
+                         doc_ids=[doc.id])
+        return Reply(self.say(f"Opening “{doc.title}”.", f"“{doc.title}” khul rahi hai."),
+                     doc_ids=[doc.id],
                      actions=[{"label": f"Opened {doc.title}", "ok": True}],
                      context={"kind": "files", "doc_ids": [doc.id]})
 
@@ -266,10 +302,12 @@ class Tools:
         ids = c.get("task_ids", []) if c.get("kind") == "tasks" else []
         task = self.session.get(Task, ids[0]) if len(ids) == 1 else None
         if task is None or task.status == TaskStatus.done:
-            return Reply("Which assignment did you finish?", unresolved=True)
+            return Reply(self.say("Which assignment did you finish?",
+                                  "Kaunsa assignment khatam hua?"), unresolved=True)
         set_status(self.session, task, TaskStatus.done)
         self.session.commit()
-        return Reply(f"Nice work! I've marked “{task.title}” as finished.",
+        return Reply(self.say(f"Nice work! I've marked “{task.title}” as finished.",
+                              f"Badhiya! “{task.title}” ho gaya, mark kar diya."),
                      actions=[{"label": f"Finished {task.title}", "ok": True}])
 
     # -- assignments ------------------------------------------------------------------
@@ -295,22 +333,42 @@ class Tools:
         else:
             label = None
         waiting = self.session.exec(select(Task).where(Task.status == TaskStatus.suggested)).all()
-        note = (f" {len(waiting)} more {'needs' if len(waiting) == 1 else 'need'} your answer "
-                "on the Assignments page.") if waiting else ""
+        w = len(waiting)
+        kab = {"today": "Aaj", "tomorrow": "Kal", "this week": "Is hafte",
+               "next week": "Agle hafte"}.get(label or "", "Abhi")
 
         if not tasks:
-            text = (f"Nothing {'is ' if label == 'overdue' else 'due '}{label}. Nice!"
-                    if label else "You don't have any open assignments. Nice!")
-            return Reply(text + note, suggestions=["Add an assignment", "What's due next week?"])
+            if label == "overdue":
+                text = self.say("Nothing is overdue. Nice!", "Kuch bhi late nahi hai. Badhiya!")
+            elif label:
+                text = self.say(f"Nothing due {label}. Nice!", f"{kab} kuch due nahi hai. Badhiya!")
+            else:
+                text = self.say("You don't have any open assignments. Nice!",
+                                "Koi assignment baaki nahi hai. Badhiya!")
+            if waiting:
+                text += self.say(
+                    f" But {w} {'date still needs' if w == 1 else 'dates still need'} your answer "
+                    "on the Assignments page.",
+                    f" Bas {w} {'date' if w == 1 else 'dates'} ke baare mein Assignments page pe "
+                    "batana hai.")
+            return Reply(text, suggestions=["Add an assignment", "What's due next week?"])
         n = len(tasks)
         if label == "overdue":
-            head = f"{n} {'thing is' if n == 1 else 'things are'} overdue:"
+            head = self.say(f"{n} {'thing is' if n == 1 else 'things are'} overdue",
+                            f"{n} {'cheez' if n == 1 else 'cheezon'} ki date nikal gayi hai")
         elif label:
-            head = f"You have {n} {'thing' if n == 1 else 'things'} due {label}:"
+            head = self.say(f"You have {n} {'thing' if n == 1 else 'things'} due {label}",
+                            f"{kab} {n} {'cheez due hai' if n == 1 else 'cheezein due hain'}")
         else:
-            head = f"Here {'is' if n == 1 else 'are'} your {n} open assignment{'s' * (n != 1)}:"
+            head = self.say(
+                f"Here {'is' if n == 1 else 'are'} your {n} open assignment{'s' * (n != 1)}",
+                f"{n} assignment{'s' * (n != 1)} baaki {'hai' if n == 1 else 'hain'}")
         ids = [t.id for t in tasks][:10]
-        return Reply(head + note, task_ids=ids, context={"kind": "tasks", "task_ids": ids})
+        # The colon leads into the cards, so it only fits when they come straight after it.
+        end = self.say(
+            f". {w} more {'needs' if w == 1 else 'need'} your answer on the Assignments page.",
+            f". Aur {w} ke baare mein Assignments page pe batana hai.") if waiting else ":"
+        return Reply(head + end, task_ids=ids, context={"kind": "tasks", "task_ids": ids})
 
     def _task_tokens(self, t: Task, subjects: dict[int, Subject]) -> set[str]:
         s = subjects.get(t.subject_id)
@@ -326,16 +384,19 @@ class Tools:
                         key=lambda x: -x[0])
         best = [t for score, t in scored if score >= 0.5 and score == scored[0][0]]
         if not best:
-            return Reply(f"I couldn't find an assignment matching “{query}”.",
+            return Reply(self.say(f"I couldn't find an assignment matching “{query}”.",
+                                  f"“{query}” naam ka koi assignment nahi mila."),
                          suggestions=["What's due this week?"], unresolved=True)
         if len(best) > 1:
             ids = [t.id for t in best[:5]]
-            return Reply("Which one did you finish?", task_ids=ids,
+            return Reply(self.say("Which one did you finish?", "Kaunsa wala khatam hua?"),
+                         task_ids=ids,
                          context={"kind": "tasks", "task_ids": ids})
         task = best[0]
         set_status(self.session, task, TaskStatus.done)
         self.session.commit()
-        return Reply(f"Nice work! I've marked “{task.title}” as finished.",
+        return Reply(self.say(f"Nice work! I've marked “{task.title}” as finished.",
+                              f"Badhiya! “{task.title}” ho gaya, mark kar diya."),
                      actions=[{"label": f"Finished {task.title}", "ok": True}])
 
     def add_task(self, text: str, due_iso: str | None = None) -> Reply:
@@ -344,24 +405,28 @@ class Tools:
             due, _ = parse_when(due_iso, self.today, self.settings.date_order)
         title = re.sub(r"^(to|that i|i need to|i have to)\s+", "", title, flags=re.I).strip()
         if not title:
-            return Reply("What should I add?", unresolved=True)
+            return Reply(self.say("What should I add?", "Kya add karna hai?"), unresolved=True)
         title = title[0].upper() + title[1:]
         task = Task(title=title[:120], source=TaskSource.chat, status=TaskStatus.todo)
-        subject, score = match_subject(title, "", subject_refs(self.session))
-        if subject is not None and score >= 0.6:
-            task.subject_id = subject.id
+        task.subject_id = Knowledge(subject_refs(self.session)).yours_in(title)
         set_due(task, due)
         self.session.add(task)
         self.session.commit()
         self.session.refresh(task)
         if due is None:
-            return Reply(f"Added “{task.title}”. It has no deadline yet - tell me one, like "
-                         f"“{task.title} due Friday”.", task_ids=[task.id])
+            like = f"“{task.title} due Friday”"
+            return Reply(self.say(
+                f"Added “{task.title}”. It has no deadline yet - tell me one, like {like}.",
+                f"“{task.title}” add ho gaya. Deadline bhi bata do, jaise {like}."),
+                task_ids=[task.id])
         offsets = [str(d) for d in self.settings.reminder_days]
         days = " and ".join([", ".join(offsets[:-1]), offsets[-1]] if len(offsets) > 1
                             else offsets)
         when = long_date(due)
-        return Reply(f"Added “{task.title}”, due {when}. I'll remind you {days} days before.",
+        return Reply(self.say(
+            f"Added “{task.title}”, due {when}. I'll remind you {days} days before.",
+            f"“{task.title}” add ho gaya, {when} tak. {days.replace(' and ', ' aur ')} din pehle "
+            "reminder aa jayega."),
                      task_ids=[task.id], actions=[{"label": f"Added {task.title}", "ok": True}])
 
     # -- files --------------------------------------------------------------------------
@@ -369,7 +434,8 @@ class Tools:
     def find_files(self, query: str, open_best: bool = False) -> Reply:
         q = tokens(query)
         if not q:
-            return Reply("Which files are you looking for?", unresolved=True)
+            return Reply(self.say("Which files are you looking for?", "Kaunsi files chahiye?"),
+                         unresolved=True)
         subjects = {s.id: s for s in self.session.exec(select(Subject)).all()}
         docs = self.session.exec(select(Document).where(
             Document.status.in_([DocStatus.organized, DocStatus.planned]))).all()
@@ -385,7 +451,8 @@ class Tools:
                 scored.append((score, d))
         scored.sort(key=lambda x: (-x[0], x[1].title or ""))
         if not scored:
-            return Reply(f"I couldn't find any files matching “{query}”.",
+            return Reply(self.say(f"I couldn't find any files matching “{query}”.",
+                                  f"“{query}” ki koi file nahi mili."),
                          suggestions=["Organise my files"], unresolved=True)
 
         top_score = scored[0][0]
@@ -393,8 +460,10 @@ class Tools:
         if open_best and len(top) == 1:
             return self._open_doc(top[0])
         ids = [d.id for _, d in scored][:8]
-        more = f" (showing {len(ids)} of {len(scored)})" if len(scored) > len(ids) else ""
-        return Reply(f"I found {len(scored)} file{'s' * (len(scored) != 1)}{more}:",
+        n = len(scored)
+        more = f" (showing {len(ids)} of {n})" if n > len(ids) else ""
+        return Reply(self.say(f"I found {n} file{'s' * (n != 1)}{more}:",
+                              f"{n} file{'s' * (n != 1)} mili{more}:"),
                      doc_ids=ids, context={"kind": "files", "doc_ids": ids})
 
     def organize(self) -> Reply:
@@ -402,7 +471,11 @@ class Tools:
 
         started = scan_job.request()
         if not started:
-            return Reply("I'm already scanning - give me a moment.")
-        return Reply("On it! I'm checking your folders. New files will show up on the "
-                     "Organize page for you to approve.",
+            return Reply(self.say("I'm already scanning - give me a moment.",
+                                  "Scan chal raha hai, bas ek minute."))
+        return Reply(self.say(
+            "On it! I'm checking your folders. New files will show up on the Organize page "
+            "for you to approve.",
+            "Theek hai! Folders check ho rahe hain. Nayi files Organize page pe aayengi, "
+            "wahan approve kar dena."),
                      actions=[{"label": "Started a scan", "ok": True}])

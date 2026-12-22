@@ -107,6 +107,9 @@ Paths are under `frontend/src/`.
 | `Sidebar` | `components/Sidebar.tsx` | the navigation, on wide screens and in the phone drawer |
 | `Page` | `components/Page.tsx` | each page's title and subtitle; `ComingSoon` for a later phase's page |
 | `Band` | `pages/Dashboard.tsx` | the Dashboard's stack (glow, card, shell, screen); Dashboard only |
+| `FolderPicker` | `components/organize/FolderPicker.tsx` | the folders Kubo looks in: its suggestions as a ticked list, and a way to walk to any other. On Organize and in Settings. A `fieldset` needs `min-w-0`, or one long path makes the page scroll sideways on phones |
+| `PlanFolder`, `PlanRow` | `components/organize/` | the plan: a card per subject, tinted with the subject's colour, that opens and closes; a row per file with its new name, its kind, "sure" or "check this", the old name and why it goes there. Edit opens a form in the row |
+| `LeftFiles`, `Learned` | `components/organize/` | the files left where they are, each with the reason and "Bring back"; what Kubo has learned, on a screen card, with the switch for asking the AI |
 | `ErrorBoundary` | `components/ErrorBoundary.tsx` | wraps each independent part (`area`: page, part, panel; `label` names it in the log). A part that fails shows the red error card ("This part didn't load", Try again, Copy details) and the rest keeps working |
 | `Toaster`, `toast()` | `components/Toaster.tsx`, `lib/toast.ts` | short messages at the top for a failure with no other place to show it; drawn once, in `Layout` |
 | `buttonClass` | `components/buttonStyles.ts` | a button's look for a link that acts as one (a download) |

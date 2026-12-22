@@ -2,7 +2,8 @@
 // - playStream plays 16-bit PCM from /api/voice/speak as it arrives, so the
 //   first sentence plays while the rest is still being made, and stops at once.
 // - openMic records the microphone as 16 kHz 16-bit PCM in 100 ms pieces, for
-//   the voice lab and for listening with laptop or online ears.
+//   the voice lab and for listening with laptop or online ears (the orb asks for
+//   20 ms pieces, so the server hears the student start and stop talking sooner).
 // - wavFile wraps recorded pieces in a WAV file to send to the server.
 
 import { ApiError, UNREACHABLE, messageFrom } from './api'
@@ -75,6 +76,11 @@ export type Playback = {
 }
 
 let current: Playback | null = null
+
+/** Let the sound card rest after Kubo has spoken (the orb's page stays open for days). */
+export function idleAudio(): void {
+  if (context?.state === 'running') void context.suspend().catch(() => {})
+}
 
 /** Silence Kubo's laptop or online voice now. */
 export function stopPlayback(): void {
@@ -219,33 +225,50 @@ export async function playStream(
 export const EARS_RATE = 16_000
 
 // Runs on the audio thread: averages the mic's samples down to 16 kHz and posts
-// 100 ms pieces of 16-bit PCM. "flush" posts what is left (when recording stops).
+// pieces of 16-bit PCM. Each recording ("take") starts with {take, pieceMs}
+// (100 ms pieces unless asked); {flush} posts what is left, answers "flushed" and
+// rests until the next take. Every message names its take, so a piece that was
+// late for one recording never ends up in the next. It allocates nothing as it
+// records (a piece is copied into the message): the audio thread rarely collects
+// its garbage, and its node serves every recording of a page open for days.
 const WORKLET = `
 class KuboMic extends AudioWorkletProcessor {
   constructor(options) {
     super()
-    const rate = options.processorOptions.rate
-    this.ratio = sampleRate / rate
+    this.rate = options.processorOptions.rate
+    this.ratio = sampleRate / this.rate
+    this.on = false
+    this.port.onmessage = (e) => {
+      if (e.data.flush) {
+        this.send()
+        this.on = false
+        this.port.postMessage({ take: this.take, flushed: true })
+      } else {
+        this.begin(e.data.take, e.data.pieceMs)
+      }
+    }
+  }
+  begin(take, pieceMs) {
+    this.take = take
+    const size = Math.round((this.rate * pieceMs) / 1000)
+    if (size !== this.size) {
+      this.size = size
+      this.out = new Int16Array(size)
+    }
+    this.i = 0
     this.sum = 0
     this.count = 0
     this.pos = 0
-    this.size = Math.round(rate / 10)
-    this.out = new Int16Array(this.size)
-    this.i = 0
-    this.port.onmessage = () => {
-      this.send()
-      this.port.postMessage('flushed')
-    }
+    this.on = true
   }
   send() {
     if (!this.i) return
-    const piece = this.out.slice(0, this.i)
-    this.port.postMessage(piece.buffer, [piece.buffer])
+    this.port.postMessage({ take: this.take, pcm: this.out.subarray(0, this.i) })
     this.i = 0
   }
   process(inputs) {
     const ch = inputs[0] && inputs[0][0]
-    if (!ch) return true
+    if (!this.on || !ch) return true
     for (let k = 0; k < ch.length; k++) {
       this.sum += ch[k]
       this.count++
@@ -286,8 +309,97 @@ function micProblem(e: unknown): string {
   return "I couldn't start the microphone."
 }
 
-/** Record the microphone as 16 kHz PCM. Rejects with a sentence the student can act on. */
-export async function openMic(onPcm: (pcm: Int16Array<ArrayBuffer>) => void): Promise<Mic> {
+export type MicOptions = {
+  /** Size of each piece, 100 ms unless asked. */
+  pieceMs?: number
+  /** The microphone went away while recording (unplugged, or taken by Windows). */
+  onEnded?: () => void
+}
+
+/** A worklet node that records, kept for the next recording when one ends. */
+type Recorder = {
+  node: AudioWorkletNode
+  take: number
+  onPcm: ((pcm: Int16Array<ArrayBuffer>) => void) | null
+  flushed: (() => void) | null
+}
+
+type WorkletMessage = { take: number; pcm?: Int16Array; flushed?: boolean }
+
+// One audio context records for the page's whole life, and its worklet nodes are
+// used again and again. WebView2 never frees a context that has had a worklet
+// node, even closed: when each recording made its own, the orb (which records
+// every turn, for days) grew by 0.35 MB a turn. Only the mic's own source node
+// is new each time, and that one is freed.
+let recording: { ctx: AudioContext; loaded: Promise<void> } | null = null
+const spare: Recorder[] = []
+let takes = 0
+let running = 0
+
+async function recordingContext(): Promise<AudioContext> {
+  if (!recording || recording.ctx.state === 'closed') {
+    const ctx = new AudioContext()
+    workletUrl ??= URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }))
+    recording = { ctx, loaded: ctx.audioWorklet.addModule(workletUrl) }
+    spare.length = 0 // the nodes of a closed context can't record
+  }
+  const { ctx, loaded } = recording
+  try {
+    await loaded
+  } catch (e) {
+    if (recording?.ctx === ctx) recording = null // try a new one next time
+    void ctx.close().catch(() => {})
+    throw e
+  }
+  return ctx
+}
+
+function newRecorder(ctx: AudioContext): Recorder {
+  const node = new AudioWorkletNode(ctx, 'kubo-mic', { processorOptions: { rate: EARS_RATE } })
+  const rec: Recorder = { node, take: 0, onPcm: null, flushed: null }
+  node.port.onmessage = (e: MessageEvent<WorkletMessage>) => {
+    if (e.data.take !== rec.take) return
+    if (e.data.flushed) {
+      rec.flushed?.()
+      return
+    }
+    // A copy cloned from the worklet's piece: its own buffer, exactly the samples.
+    const pcm = Int16Array.from(e.data.pcm!)
+    if (pcm.length) rec.onPcm?.(pcm)
+  }
+  node.connect(ctx.destination) // keeps it running; it outputs silence
+  return rec
+}
+
+/** A recording is over: its node waits for the next one, and the context rests when none is left. */
+function release(rec: Recorder, ctx: AudioContext): Promise<void> {
+  rec.take = 0 // anything still on its way belongs to no recording
+  rec.onPcm = null
+  rec.flushed = null
+  if (recording?.ctx === ctx) spare.push(rec)
+  running--
+  return running === 0 ? ctx.suspend().catch(() => {}) : Promise.resolve()
+}
+
+/** Wakes the context (it may be resting after the last recording, or about to), never waiting long. */
+function wake(ctx: AudioContext): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(resolve, 1000)
+    void ctx
+      .resume()
+      .catch(() => {})
+      .finally(() => {
+        window.clearTimeout(timer)
+        resolve()
+      })
+  })
+}
+
+/**
+ * Record the microphone as 16 kHz PCM. Rejects with a sentence the student can
+ * act on; the browser's own reason (NotAllowedError, NotFoundError...) is its `cause`.
+ */
+export async function openMic(onPcm: (pcm: Int16Array<ArrayBuffer>) => void, opts: MicOptions = {}): Promise<Mic> {
   if (!canRecord()) throw new Error("This browser can't record from the microphone.")
   let stream: MediaStream
   try {
@@ -295,45 +407,51 @@ export async function openMic(onPcm: (pcm: Int16Array<ArrayBuffer>) => void): Pr
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     })
   } catch (e) {
-    throw new Error(micProblem(e))
+    throw new Error(micProblem(e), { cause: e })
   }
-  const ctx = new AudioContext()
+  let ctx: AudioContext
+  let rec: Recorder
   try {
-    workletUrl ??= URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }))
-    await ctx.audioWorklet.addModule(workletUrl)
+    ctx = await recordingContext()
+    rec = spare.pop() ?? newRecorder(ctx)
   } catch {
     stream.getTracks().forEach((t) => t.stop())
-    void ctx.close()
     throw new Error("I couldn't start the microphone.")
   }
-  if (ctx.state === 'suspended') await ctx.resume().catch(() => {})
-  const source = ctx.createMediaStreamSource(stream)
-  const node = new AudioWorkletNode(ctx, 'kubo-mic', { processorOptions: { rate: EARS_RATE } })
-  let flushed: (() => void) | null = null
-  node.port.onmessage = (e: MessageEvent) => {
-    if (e.data === 'flushed') {
-      flushed?.()
-      return
-    }
-    const pcm = new Int16Array(e.data as ArrayBuffer)
-    if (pcm.length) onPcm(pcm)
+  running++
+  rec.take = ++takes
+  rec.onPcm = onPcm
+  let source: MediaStreamAudioSourceNode
+  try {
+    await wake(ctx)
+    rec.node.port.postMessage({ take: rec.take, pieceMs: opts.pieceMs ?? 100 })
+    source = ctx.createMediaStreamSource(stream)
+    source.connect(rec.node)
+  } catch {
+    void release(rec, ctx)
+    stream.getTracks().forEach((t) => t.stop())
+    throw new Error("I couldn't start the microphone.")
   }
-  source.connect(node)
-  node.connect(ctx.destination) // keeps it running; it outputs silence
   let closed = false
+  const ended = () => !closed && opts.onEnded?.()
+  const tracks = stream.getAudioTracks()
+  tracks.forEach((t) => t.addEventListener('ended', ended))
   return {
     stop: async () => {
       if (closed) return
       closed = true
       await new Promise<void>((resolve) => {
-        flushed = resolve
-        node.port.postMessage('flush')
-        window.setTimeout(resolve, 300)
+        const timer = window.setTimeout(resolve, 300)
+        rec.flushed = () => {
+          window.clearTimeout(timer)
+          resolve()
+        }
+        rec.node.port.postMessage({ flush: true })
       })
+      tracks.forEach((t) => t.removeEventListener('ended', ended))
       source.disconnect()
-      node.disconnect()
       stream.getTracks().forEach((t) => t.stop())
-      await ctx.close().catch(() => {})
+      await release(rec, ctx)
     },
   }
 }

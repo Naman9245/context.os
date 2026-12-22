@@ -289,7 +289,8 @@ export default function Dashboard() {
             className="max-w-full truncate rounded-full bg-stone-200/70 px-3 py-1.5 dark:bg-stone-800"
             title={health.watch_dirs.join(', ')}
           >
-            {health.watching ? 'Watching' : 'Not watching'} {health.watch_dirs.join(', ')}
+            {health.watching ? 'Watching' : 'Not watching'}{' '}
+            {health.watch_dirs.length > 2 ? `${health.watch_dirs.length} folders` : health.watch_dirs.join(', ')}
           </li>
           <li className="rounded-full bg-stone-200/70 px-3 py-1.5 dark:bg-stone-800">
             {health.llm_provider === 'none' ? 'AI off' : `AI: ${health.llm_model}`}

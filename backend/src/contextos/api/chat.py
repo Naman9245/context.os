@@ -9,9 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlmodel import Session, delete, select
 
-from contextos import errors, events
+from contextos import live
 from contextos.agent import trace
-from contextos.agent.chat import respond
+from contextos.agent.exchange import MAX_LEN, exchange
 from contextos.api.schemas import DocumentOut, documents_out
 from contextos.api.tasks import TaskOut, tasks_out
 from contextos.config import get_settings
@@ -20,8 +20,6 @@ from contextos.llm import get_llm
 from contextos.models import ChatMessage, Document, Event, Task
 
 router = APIRouter(prefix="/chat", tags=["chat"])
-
-MAX_LEN = 2000
 
 
 class MessageIn(BaseModel):
@@ -89,6 +87,11 @@ def _out(session: Session, m: ChatMessage) -> MessageOut:
     return _outs(session, [m])[0]
 
 
+def message_out(session: Session, m: ChatMessage) -> MessageOut:
+    """One message with its cards, as the chat page and the orb show it."""
+    return _out(session, m)
+
+
 @router.get("", response_model=list[MessageOut])
 def history(limit: int = Query(50, ge=1, le=500), before_id: int | None = None,
             session: Session = Depends(get_session)) -> list[MessageOut]:
@@ -105,32 +108,12 @@ def send(body: MessageIn, session: Session = Depends(get_session)) -> Exchange:
     text = body.text.strip()
     if not text:
         raise HTTPException(422, "say something!")
-    text = text[:MAX_LEN]
-    settings = get_settings()
-    with trace.traced(body.turn_id, budget_seconds=settings.chat_turn_seconds) as turn:
-        try:
-            reply = respond(session, text, settings=settings, llm=get_llm())
-            turn.check()  # Stop pressed while Kubo worked: keep nothing but the event
-        except trace.TurnCancelled:
-            session.rollback()
-            events.record(turn, text=text, source=body.source, outcome="stopped")
-            raise HTTPException(409, "Stopped.") from None
-        except Exception as e:
-            session.rollback()
-            events.record(turn, text=text, source=body.source, outcome="error",
-                          error_id=errors.error_id(e))
-            raise
-        # The user's message is saved after Kubo answers, so it is not in Kubo's LLM
-        # history twice (it is already the prompt's last line).
-        user = ChatMessage(role="user", text=text)
-        session.add(user)
-        session.commit()
-        kubo = ChatMessage(role="kubo", text=reply.text, payload=reply.payload())
-        session.add(kubo)
-        session.commit()
-        session.refresh(user)
-        session.refresh(kubo)
-        events.record(turn, text=text, source=body.source, reply=reply, reply_id=kubo.id)
+    try:
+        done = exchange(session, text[:MAX_LEN], source=body.source, settings=get_settings(),
+                        llm=get_llm(), turn_id=body.turn_id)
+    except trace.TurnCancelled:
+        raise HTTPException(409, "Stopped.") from None
+    user, kubo = done.user, done.kubo
     user_out, reply_out = _outs(session, [user, kubo])
     return Exchange(user=user_out, reply=reply_out)
 
@@ -172,3 +155,4 @@ def feedback(message_id: int, body: FeedbackIn,
 def clear(session: Session = Depends(get_session)) -> None:
     session.exec(delete(ChatMessage))
     session.commit()
+    live.publish({"type": "chat", "cleared": True})

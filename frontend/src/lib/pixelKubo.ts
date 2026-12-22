@@ -1,7 +1,7 @@
 // Pixel Kubo: the TV-headed robot on a 20 x 16 grid, drawn one row of pixels at
 // a time from the 3D model (docs/KUBO.md). Data only, so the frames can be tested.
 
-export type KuboState = 'idle' | 'working' | 'listening' | 'happy' | 'sleepy'
+export type KuboState = 'idle' | 'working' | 'listening' | 'speaking' | 'happy' | 'sleepy' | 'oops'
 
 type Pixel = 'H' | 'D' | 'S' | 'E' | 'M' | 'P' | 'L'
 type Extra = [x: number, y: number, c: Pixel]
@@ -57,6 +57,14 @@ export const FRAMES = {
     rows: { ...TYPING, 8: '..HHSSSSMMMSHH..', 11: '......HHHH..D...', 12: '...DLLLMMLLL....' },
     extras: [],
   },
+  // Speaking: a mint mouth under the eyes opens and closes.
+  talk1: { rows: { 7: '.DHSSSSMMSSSSHD.' }, extras: [] },
+  talk2: { rows: { 7: '.DHSSSMMMMSSSHD.', 8: '..HHSSSMMSSSHH..' }, extras: [] },
+  // Oops: worried eyes and a drop of sweat (something went wrong, or Kubo needs you).
+  oops: {
+    rows: { 5: '.DHSSSESSESSSHD.', 6: '.DHSSESSSSESSHD.' },
+    extras: at([[16, 3], [16, 4]], 'E'),
+  },
   sleep1: { rows: EYES_SHUT, extras: at(Z, 'E', 2) },
   sleep2: { rows: EYES_SHUT, extras: at(Z, 'E') },
 } satisfies Record<string, Frame>
@@ -68,8 +76,10 @@ export const STATE_FRAMES: Record<KuboState, [FrameName, FrameName | null]> = {
   idle: ['open', 'blink'],
   working: ['work1', 'work2'],
   listening: ['listening', null],
+  speaking: ['talk1', 'talk2'],
   happy: ['happy', null],
   sleepy: ['sleep1', 'sleep2'],
+  oops: ['oops', null],
 }
 
 export const PIXEL_COLOR: Record<Pixel, string> = {

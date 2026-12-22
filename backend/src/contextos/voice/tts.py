@@ -9,6 +9,7 @@ and keep it warm; online ones make one request per sentence. The voice service
 from __future__ import annotations
 
 import base64
+import re
 import threading
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
@@ -27,6 +28,9 @@ from contextos.voice.downloads import Downloads
 Chunk = tuple[bytes, int]  # 16-bit mono PCM, sample rate
 
 KOKORO = ("kokoro-full", "kokoro-small")
+# espeak marks where a sentence changes language: "(en)nˈəʊts(hi) kʰˈoːloː". Piper takes
+# the marks out; kokoro-onnx does not, and Kokoro says them: "en notes hi kholo".
+_LANGUAGE_MARK = re.compile(r"\([a-z]{2,3}(?:-[a-z0-9]+)*\)")
 
 
 @dataclass(frozen=True)
@@ -78,6 +82,8 @@ VOICES: tuple[Voice, ...] = (
 
 class TTSEngine(ABC):
     name: str
+    # Makes speech about as slowly as it plays: long sentences go to it phrase by phrase.
+    slow = False
 
     @abstractmethod
     def problem(self, voice: Voice) -> str | None:
@@ -159,6 +165,7 @@ class KokoroEngine(_LaptopEngine):
     """Kokoro-82M (Apache-2.0) through kokoro-onnx: English and Hindi voices."""
 
     name = "kokoro"
+    slow = True  # 0.7 s of work for a second of speech on mains power, 1.2 s on battery
     modules = ("kokoro_onnx",)
     LANGS = {"a": "en-us", "b": "en-gb", "h": "hi"}
 
@@ -183,9 +190,11 @@ class KokoroEngine(_LaptopEngine):
     def synthesize(self, text: str, voice: Voice, speed: float) -> Iterator[Chunk]:
         engine = self.loaded(voice)
         name = voice.id.split(":", 1)[1]
+        lang = self.LANGS.get(name[0], "en-us")
         with self._lock:
-            samples, rate = engine.create(text, voice=name, speed=max(0.5, min(speed, 2.0)),
-                                          lang=self.LANGS.get(name[0], "en-us"))
+            sounds = _LANGUAGE_MARK.sub("", engine.tokenizer.phonemize(text, lang))
+            samples, rate = engine.create(sounds, voice=name, speed=max(0.5, min(speed, 2.0)),
+                                          lang=lang, is_phonemes=True)
         yield from_float(samples), rate
 
 

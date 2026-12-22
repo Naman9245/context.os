@@ -22,6 +22,27 @@ from contextos.ingest.scanner import is_candidate
 log = logging.getLogger(__name__)
 
 
+def restart_watcher(app, settings) -> None:
+    """Watch the folders in the settings, in place of what was watched before."""
+    old = getattr(app.state, "watcher", None)
+    app.state.watcher = None
+    if old is not None:
+        old.stop()
+    if not settings.watch_enabled:
+        return
+    from contextos.ingest.jobs import scan_job
+
+    try:
+        watcher = FolderWatcher(settings.watch_dirs, scan_job.request,
+                                max_depth=settings.scan_max_depth,
+                                exclude=[settings.library_root])
+        if watcher.start():
+            app.state.watcher = watcher
+    except ImportError:
+        log.warning("watchdog not installed - folder watching is off "
+                    '(pip install -e ".[ingest]")')
+
+
 class FolderWatcher:
     def __init__(self, folders: list[Path], on_change: Callable[[], object],
                  debounce_seconds: float = 3.0, *, max_depth: int = 0,

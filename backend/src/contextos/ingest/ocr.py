@@ -1,20 +1,28 @@
-"""OCR for scanned PDFs and photos, via the Tesseract program.
+"""Reading scanned PDFs and photos (OCR), with whatever this computer has.
 
-Tesseract is a system package, not a pip one. On Windows its installer puts
-it in Program Files without adding it to PATH, so it is looked for there too;
-TESSERACT_CMD overrides the search. Everything here degrades to "no text"
-when it is missing, and the caller records `ocr_unavailable` so the UI can
-say why (with the right install command for the system: `install_hint`).
+- Tesseract, when it is installed. It is a system package, not a pip one. On
+  Windows its installer puts it in Program Files without adding it to PATH, so
+  it is looked for there too; TESSERACT_CMD overrides the search.
+- Else, on Windows, the reader that is part of Windows (winocr.py): nothing to
+  install, and quick.
+- Else nothing: the caller records `ocr_unavailable` so the UI can say why,
+  with the right install command for the system (`install_hint`).
 """
 
 from __future__ import annotations
 
+import io
 import os
 import platform
 import shutil
 import sys
 import time
 from pathlib import Path
+
+from contextos.ingest import winocr
+
+# Windows' reader refuses pictures wider or taller than 2600 on some versions.
+MAX_SIDE = 2400
 
 INSTALL = {
     "Windows": "winget install UB-Mannheim.TesseractOCR",
@@ -55,14 +63,21 @@ _found: tuple[float, bool] | None = None
 RECHECK_SECONDS = 60.0
 
 
-def ocr_available() -> bool:
-    """Is Tesseract installed? Searching PATH takes ~30 ms on Windows and /api/health
-    asks often, so the answer is kept for a minute (an install is noticed soon after)."""
+def ocr_engine() -> str | None:
+    """What reads scans here: "tesseract", "windows" or None. Searching PATH takes ~30 ms
+    on Windows and /api/health asks often, so whether Tesseract is there is kept for a
+    minute (an install is noticed soon after)."""
     global _found
     now = time.monotonic()
     if _found is None or now - _found[0] > RECHECK_SECONDS:
         _found = (now, tesseract_cmd() is not None)
-    return _found[1]
+    if _found[1]:
+        return "tesseract"
+    return "windows" if winocr.reader.available() else None
+
+
+def ocr_available() -> bool:
+    return ocr_engine() is not None
 
 
 def install_hint(system: str | None = None) -> str:
@@ -79,23 +94,31 @@ def _pytesseract():
     return pytesseract
 
 
+def _read(img) -> str:
+    """The text in a grey PIL picture."""
+    if ocr_engine() == "tesseract":
+        return _pytesseract().image_to_string(img)
+    img.thumbnail((MAX_SIDE, MAX_SIDE))  # only ever makes it smaller
+    png = io.BytesIO()
+    img.save(png, "PNG", compress_level=1)
+    return winocr.reader.read(png.getvalue())
+
+
 def ocr_pdf(path: Path, max_pages: int = 2, dpi: int = 200) -> str:
     import pymupdf
     from PIL import Image
 
-    pytesseract = _pytesseract()
     parts = []
     with pymupdf.open(path) as doc:
         for page in doc.pages(0, min(max_pages, doc.page_count)):
             pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
-            img = Image.frombytes("L", (pix.width, pix.height), pix.samples)
-            parts.append(pytesseract.image_to_string(img))
+            parts.append(_read(Image.frombytes("L", (pix.width, pix.height), pix.samples)))
     return "\n".join(parts)
 
 
 def ocr_image(path: Path) -> str:
-    from PIL import Image
+    from PIL import Image, ImageOps
 
-    pytesseract = _pytesseract()
     with Image.open(path) as img:
-        return pytesseract.image_to_string(img.convert("L"))
+        # Phones store a sideways photo upright with a note to turn it.
+        return _read(ImageOps.exif_transpose(img).convert("L"))

@@ -4,11 +4,13 @@ things out without touching your real folders.
     .venv/bin/python scripts/e2e_server.py [PORT]
 
 Each start makes a new folder in the system's temp folder with messy demo
-downloads (make_demo_files.py), an empty library and its own database with
-the demo's four subjects, then serves the built app (frontend/dist) on PORT
-(default 8765) with the AI off, no reminders and no folder watching. Your
-~/.contextos and ~/Downloads are never read or written. The folder is left
-behind for a look afterwards.
+downloads and a study folder (make_demo_files.py), an empty library and its
+own database with the demo's four subjects, then serves the built app
+(frontend/dist) on PORT (default 8765) with the AI off, no reminders and no
+folder watching. Nothing it is asked to open really opens. Your ~/.contextos
+and your own folders are never read or written: when it looks for study
+folders to suggest, "home" is that same temporary folder. It is left behind
+for a look afterwards.
 """
 
 from __future__ import annotations
@@ -30,8 +32,10 @@ def main(argv: list[str]) -> None:
 
     sys.path.insert(0, str(HERE))
     from make_demo_files import main as make_demo_files
+    from make_demo_files import study_folder
 
     make_demo_files(downloads)
+    study_folder(root / "Documents" / "sem 5")
     os.environ.update(
         DATA_DIR=str(data), LIBRARY_ROOT=str(library), WATCH_DIRS=str(downloads),
         WATCH_ENABLED="false", REMINDERS_ENABLED="false", LLM_PROVIDER="none",
@@ -45,6 +49,9 @@ def main(argv: list[str]) -> None:
     # backend/.env may hold real folders and keys: these settings never read it.
     settings = Settings(_env_file=None)
     set_settings(settings)
+    from contextos.ingest import folders
+
+    folders._home = lambda: root
     add_subjects()
     # A test voice and test ears next to the real ones, so the voice lab and the
     # voice settings can be tried end to end with no model and no mic. A model
@@ -53,9 +60,39 @@ def main(argv: list[str]) -> None:
     from contextos.voice.service import set_service
 
     set_service(fake_service(settings, real_engines=True))
+    no_launches()
+    orb_hears_everything()
     from contextos.cli import main as contextos
 
     contextos(["serve", "--port", str(port)])
+
+
+def no_launches() -> None:
+    """What the tests say to Kubo ("open spotify", from the test ears) must never
+    open a real app or page: here every launch only pretends to work."""
+    from contextos.agent import actions
+
+    actions._spawn = lambda argv: None
+    actions._open_with_system = lambda target: None
+
+
+class _AllSpeech:
+    """Counts every sound as speech."""
+
+    def reset(self) -> None:
+        pass
+
+    def __call__(self, frame) -> float:
+        return 1.0
+
+
+def orb_hears_everything() -> None:
+    """Chrome's fake microphone beeps, and Silero rightly hears no speech in a beep:
+    here the orb's turns count all sound as speech, so a turn ends when the test
+    lets go of the key (the test ears then "hear" their line)."""
+    from contextos.talk.turns import TurnManager, set_manager
+
+    set_manager(TurnManager(scorer=_AllSpeech))
 
 
 # The courses the demo files belong to, as a student would add them in Settings.

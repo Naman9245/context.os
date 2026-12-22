@@ -71,7 +71,7 @@ def test_backfill_for_assignments_scanned_before_tasks_existed(session):
 
 
 def test_relabelling_a_file_adds_or_drops_its_question(client, settings):
-    make_pdf(settings.watch_dirs[0] / "week3.pdf", "Module 3 notes on scheduling")
+    make_pdf(settings.watch_dirs[0] / "OS week3.pdf", "Module 3 notes on scheduling")
     client.post("/api/organize/scan?wait=true")
     doc_id = client.get("/api/organize/plan").json()[0]["id"]
     assert client.get("/api/tasks").json() == []

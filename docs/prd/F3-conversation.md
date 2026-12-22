@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | proposed, 30 November 2026 |
+| Status | proposed, 30 November 2026. Kubo's language, character and small talk were built early, on 22 December 2026 (see "Built early") |
 | Size | M (about a week of part-time work) |
 | Needs | F1; can run alongside F2 |
 | Takes over | ASSISTANT.md section 4.6 (answering in Hinglish), V7's memory, V8 (live mode) as an option |
@@ -30,6 +30,21 @@ Checked against the code on 30 November 2026:
   browser, for Home's greeting.
 - **Nobody measures quality.** There is no test set for how good the replies
   are, so a change to a prompt can make Kubo worse without anyone noticing.
+
+## Built early, 22 December 2026
+
+"Hi" got the same stiff English sentence every time, and the answers sounded like
+a manual. That could not wait for the whole phase. What exists now:
+
+| Requirement | State |
+|---|---|
+| F3.1 Kubo's character | written down in the AI's instructions (`agent/chat.py`): short, plain, warm, never "As an AI", no lists unless asked. Left: the same guide in KUBO.md |
+| F3.2 Your language | done: English, Hinglish and Hindi, for rules and the AI alike (`smalltalk.language`, `Tools.say`). Left: a setting that fixes one |
+| F3.9 Variety | done for small talk: no line comes twice in a row. Left: the commands' replies |
+| F3.10 Small talk | done as rules, so it is instant and works without AI (`agent/smalltalk.py`): hello for every part of the day, how are you, thanks, praise, who are you, bye and good night. Hello after a break brings the most urgent deadline. How you feel ("thak gaya yaar") goes to the AI, which is told to be kind, not to push, and what to say when it sounds serious. Left: the same without AI |
+
+Everything else below is still to do. Streaming, the short spoken line, memory
+and the test set matter most.
 
 ## Goals
 

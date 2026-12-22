@@ -110,6 +110,18 @@ test('Settings: the event log shows what was asked, and Delete all empties it', 
   await expectHealthy(page)
 })
 
+test('Settings says why the AI is off when its key is missing', async ({ page }) => {
+  const why = 'The Gemini key is missing: GEMINI_API_KEY in backend/.env is empty.'
+  await page.route('**/api/health', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), llm_problem: why } })
+  })
+  await page.goto('/settings')
+  await expect(page.getByText(why)).toBeVisible()
+  await expect(page.getByText('Off - files are sorted by rules only')).toBeVisible()
+  await expectHealthy(page)
+})
+
 test('Diagnostics shows the report to copy', async ({ page }) => {
   await page.goto('/settings')
   await page.getByRole('link', { name: /Is everything healthy/ }).click()

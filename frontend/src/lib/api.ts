@@ -120,13 +120,24 @@ export function onChatChanged(fn: () => void): () => void {
   return () => window.removeEventListener(CHAT_EVENT, fn)
 }
 
+// The same for the subjects: a scan or an edit can add one.
+const SUBJECTS_EVENT = 'contextos-subjects'
+export const subjectsChanged = () => window.dispatchEvent(new Event(SUBJECTS_EVENT))
+export function onSubjectsChanged(fn: () => void): () => void {
+  window.addEventListener(SUBJECTS_EVENT, fn)
+  return () => window.removeEventListener(SUBJECTS_EVENT, fn)
+}
+
 export type Health = {
   status: string
   version: string
   build: string | null
   system: 'windows' | 'linux' | 'mac' | string
+  /** The AI in use: 'none' when it is off, or asked for but not set up right. */
   llm_provider: 'none' | 'gemini' | 'groq'
   llm_model: string | null
+  /** Why the AI that was asked for is off, for example a missing key. */
+  llm_problem?: string | null
   ocr_available: boolean
   /** The command that installs Tesseract on this kind of computer. */
   ocr_install: string
@@ -150,8 +161,10 @@ export type DocType =
   | 'assignment'
   | 'question_paper'
   | 'lab'
+  | 'project'
   | 'syllabus'
   | 'notice'
+  | 'research'
   | 'other'
 
 export type Deadline = {
@@ -175,6 +188,10 @@ export type Doc = {
   semester: string | null
   confidence: number
   classified_by: string | null
+  /** Why it is sorted there, or left where it is: "the code BCS403 in its name". */
+  reason: string | null
+  /** Who left the file where it is, if anyone did. */
+  left_by: 'kubo' | 'you' | null
   extraction: string | null
   error: string | null
   status: 'new' | 'planned' | 'organized' | 'skipped'
@@ -207,6 +224,12 @@ export type ScanReport = {
   used_llm: number
   llm_errors: number
   deadlines: number
+  /** Not college work: left where they are. */
+  left: number
+  /** Already in the plan, sorted anew with what Kubo knows now. */
+  again: number
+  /** Courses read in a syllabus. */
+  courses: number
 }
 
 export type ScanStatus = {
@@ -214,11 +237,41 @@ export type ScanStatus = {
   done: number
   total: number
   current: string
+  doing: 'read' | 'ai'
   started_at: string | null
   finished_at: string | null
   report: ScanReport | null
   error: string | null
   pending: number
+}
+
+/** A file the student set themself, and how many others followed. */
+export type EditedDoc = Doc & { also: number }
+
+/** What Kubo has learned to sort by, and whether it asks the AI about the rest. */
+export type Sorter = {
+  learned: {
+    at: string
+    subjects: number
+    courses: number
+    files: number
+    tried: number
+    right: number
+  } | null
+  ask_ai: boolean
+  /** The AI it would ask; null when it is off or not set up. */
+  ai: string | null
+}
+
+export type Folder = { path: string; name: string; files: number; watched: boolean; missing: boolean }
+
+export type Folders = {
+  folders: Folder[]
+  /** The student has chosen them (until then Kubo looks in Downloads). */
+  chosen: boolean
+  library: string
+  /** Counting stops here: this many files means "or more". */
+  count_to: number
 }
 
 export type MoveResult = { batch_id: string; moved: number[]; failed: Record<string, string> }
@@ -319,6 +372,7 @@ export type Diagnostics = {
   ai: {
     provider: string
     model: string | null
+    problem?: string | null
     models: { model: string; state: string; seconds_left: number | null }[]
     quota: Record<string, { requests_left: number; requests_per_day: number | null; resets_in: string | null }>
     last_answer: { model: string; at: string } | null

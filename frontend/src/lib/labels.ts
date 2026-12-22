@@ -6,8 +6,10 @@ export const DOC_TYPES: { value: DocType; label: string }[] = [
   { value: 'assignment', label: 'Assignment' },
   { value: 'question_paper', label: 'Question paper' },
   { value: 'lab', label: 'Lab' },
+  { value: 'project', label: 'Project' },
   { value: 'syllabus', label: 'Syllabus' },
   { value: 'notice', label: 'Notice' },
+  { value: 'research', label: 'Research paper' },
   { value: 'other', label: 'Other' },
 ]
 
@@ -38,6 +40,9 @@ export function timeAgo(iso: string): string {
   if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`
   return new Date(iso).toLocaleDateString()
 }
+
+/** "1 file", "12 files". */
+export const count = (n: number, thing: string) => `${n.toLocaleString()} ${thing}${n === 1 ? '' : 's'}`
 
 export const basename = (path: string) => path.split(/[\\/]/).pop() ?? path
 

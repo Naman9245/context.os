@@ -12,7 +12,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SUPPORTED = {".pdf", ".docx", ".pptx", ".jpg", ".jpeg", ".png"}
-SKIP_DIRS = {"node_modules", "__pycache__", "venv", ".venv", "site-packages"}
+SKIP_DIRS = {"node_modules", "__pycache__", "venv", ".venv", "site-packages", "AppData",
+             "$RECYCLE.BIN", "System Volume Information"}
+# A folder with one of these is a program's: its report is a document, but its pictures
+# are part of it, and moving them out would break it.
+CODE_SIGNS = {"package.json", "pyproject.toml", "Cargo.toml", "pom.xml", "build.gradle",
+              "index.html", "manage.py", "pubspec.yaml"}
+PICTURES = {".jpg", ".jpeg", ".png"}
 MAX_BYTES = 200 * 1024 * 1024
 
 
@@ -45,8 +51,12 @@ def walk(roots: list[Path], *, exclude: list[Path], max_depth: int) -> Iterator[
         if not root.is_dir() or any(root.is_relative_to(e) for e in excluded):
             continue
         base_depth = len(root.parts)
+        programs: list[Path] = []
         for dirpath, dirnames, filenames in os.walk(root):
             here = Path(dirpath)
+            if ".git" in dirnames or CODE_SIGNS.intersection(filenames):
+                programs.append(here)
+            code = any(here.is_relative_to(p) for p in programs)
             depth = len(here.parts) - base_depth
             dirnames[:] = [
                 d for d in dirnames
@@ -58,6 +68,8 @@ def walk(roots: list[Path], *, exclude: list[Path], max_depth: int) -> Iterator[
             for name in filenames:
                 path = here / name
                 if not is_candidate(path) or path in seen:
+                    continue
+                if code and path.suffix.lower() in PICTURES:
                     continue
                 try:
                     st = path.stat()

@@ -2,7 +2,8 @@
 
     .venv/bin/python scripts/make_demo_files.py ~/contextos-demo/Downloads
 
-Deadlines are written relative to today, so the demo always has upcoming ones.
+It also makes a small study folder next to it, "sem 5", with a syllabus Kubo can learn
+from. Deadlines are written relative to today, so the demo always has upcoming ones.
 """
 
 from __future__ import annotations
@@ -62,6 +63,36 @@ def pptx(path: Path, title: str, body: str) -> None:
     deck.save(path)
 
 
+def study_folder(out: Path) -> None:
+    """A semester's folder as a student keeps it: a syllabus, codes instead of names, short
+    folder names, and a scan that says nothing. Kubo sorts it without the AI."""
+    for name in ("toc", "se", "toc/papers"):
+        (out / name).mkdir(parents=True, exist_ok=True)
+    pdf(out / "5th sem syllabus.pdf",
+        "THEORY OF COMPUTATION\nSemester\nV\nCourse Code\nBCS503\nCIE Marks\n50\n"
+        "Course objectives\nTeaching Hours/Week\n"
+        "Finite automata, regular expressions, context free grammars, pushdown automata,\n"
+        "Turing machines, decidability, languages and automata")
+    pdf(out / "5th sem syllabus part 2.pdf",
+        "SOFTWARE ENGINEERING & PROJECT MANAGEMENT\nSemester\nV\nCourse Code\nBCS501\n"
+        "CIE Marks\n50\nCourse objectives\nTeaching Hours/Week\n"
+        "Process models, agile, requirements, estimation, scheduling, quality, risk management")
+    pdf(out / "toc" / "BCS503 module 1.pdf",
+        "Module 1\nFinite automata: deterministic and nondeterministic automata,\n"
+        "regular expressions, regular languages and closure properties.")
+    pdf(out / "toc" / "mod2(1).pdf",
+        "Module 2\nContext free grammars, parse trees, ambiguity and pushdown automata.")
+    pdf(out / "toc" / "scan0007.pdf",
+        "(a)\nstates\nq0, q1\n(b)\ninputs\n0, 1\n(c)\nfinal state\nq1\nthus proved\n(d)\nproof")
+    pdf(out / "toc" / "papers" / "Aug-2025 (3).pdf",
+        "BCS503\nFifth Semester B.E. Degree Examination\nTime: 3 hrs.  Max. Marks: 100\n"
+        "Answer any FIVE full questions\n1. Design a DFA that accepts strings ending in 01.")
+    docx(out / "se" / "Hostel Management Report.docx",
+         "BCS501\nA mini project report\nHostel Management System\n"
+         "Submitted in partial fulfilment\nSystem requirements\nFuture enhancement")
+    print(f"wrote {sum(1 for f in out.rglob('*') if f.is_file())} files to {out}")
+
+
 def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     today = date.today()
@@ -107,7 +138,10 @@ def main(out: Path) -> None:
     docx(out / "CN Lab Manual.docx",
          "Computer Networks Laboratory\nLab Manual\nExperiment 1: Simulate a 3-node network "
          "in NS2\nExperiment 2: Implement CRC")
-    # A phone scan: needs OCR (sudo apt install tesseract-ocr) to be read at all.
+    # Not college work: Kubo leaves it where it is, and never shows it to the AI.
+    pdf(out / "hostel_fee_receipt.pdf",
+        "City Hostel\nReceipt no: 1187\nAmount paid: Rs 12,000\nTransaction id: 88123")
+    # A phone scan: Windows reads it itself; elsewhere it needs Tesseract to be read at all.
     scanned_pdf(out / "CamScanner 10-14-2026 10.30.pdf",
                 "Operating Systems (BCS303)\nLab Record - Experiment 4\n"
                 f"CPU Scheduling: Round Robin\nSubmit on or before {due_words(22)}")
@@ -117,4 +151,6 @@ def main(out: Path) -> None:
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    main(Path(sys.argv[1]).expanduser())
+    downloads = Path(sys.argv[1]).expanduser()
+    main(downloads)
+    study_folder(downloads.parent / "Documents" / "sem 5")

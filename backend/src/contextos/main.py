@@ -96,35 +96,28 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     from sqlmodel import Session
 
+    from contextos.ingest import folders
+    from contextos.ingest.watcher import restart_watcher
     from contextos.maintenance import EVERY_SECONDS, Maintenance
     from contextos.tasks.service import ensure_assignment_tasks
 
     with Session(get_engine()) as session:
+        folders.use_saved(session, settings)  # the folders chosen in the app
         ensure_assignment_tasks(session)  # assignments scanned before tasks existed
     background = [Every(Maintenance(settings, db_ok=app.state.db_check["ok"]).run,
                         EVERY_SECONDS, name="housekeeping").start()]
     if settings.reminders_enabled:
         background.append(_start_reminders(settings))
-    app.state.watcher = None
-    if settings.watch_enabled:
-        try:
-            from contextos.ingest.jobs import scan_job
-            from contextos.ingest.watcher import FolderWatcher
-
-            watcher = FolderWatcher(settings.watch_dirs, scan_job.request,
-                                    max_depth=settings.scan_max_depth,
-                                    exclude=[settings.library_root])
-            if watcher.start():
-                app.state.watcher = watcher
-        except ImportError:
-            log.warning("watchdog not installed - folder watching is off "
-                        '(pip install -e ".[ingest]")')
+    restart_watcher(app, settings)
     _warm_voice()
     yield
     if app.state.watcher is not None:
         app.state.watcher.stop()
     for job in background:
         job.stop()
+    from contextos.talk.turns import set_manager
+
+    set_manager(None)  # the orb's turns belong to this event loop
     log.info("ContextOS stopped")
     logs.close()
 

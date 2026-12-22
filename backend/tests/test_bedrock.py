@@ -10,11 +10,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from contextos import errors, logs, monitor
+from contextos import errors, llm, logs, monitor
 from contextos.config import BACKEND_DIR, ENV_FILES, Settings
 from contextos.ingest import ocr
 from contextos.ingest.watcher import FolderWatcher
 from contextos.main import create_app
+from tests.makefiles import make_pdf
 
 
 def log_text(settings) -> str:
@@ -145,6 +146,35 @@ def test_diagnostics_report_has_no_keys(client, settings):
 def test_checking_the_ai_when_it_is_off(client):
     r = client.post("/api/diagnostics/check-ai").json()
     assert r["ok"] is False and "off" in r["message"]
+
+
+def test_a_missing_ai_key_leaves_everything_working_and_says_why(client, settings, monkeypatch):
+    """LLM_PROVIDER=gemini with no key used to fail every chat message, every scan and
+    Diagnostics."""
+    settings.llm_provider, settings.gemini_api_key = "gemini", ""
+    monkeypatch.setattr(llm, "_built", False)  # so the AI is built from the settings
+
+    def ask(text: str) -> str:
+        r = client.post("/api/chat", json={"text": text})
+        assert r.status_code == 200, r.text
+        return r.json()["reply"]["text"]
+
+    assert "Added" in ask("Maths assignment due Friday")
+    assert "Settings" in ask("explain deadlock")
+    task = client.get("/api/tasks").json()[0]
+    assert client.post(f"/api/tasks/{task['id']}/steps/generate").status_code == 200
+
+    make_pdf(settings.watch_dirs[0] / "DBMS Assignment 2.pdf", "DBMS Assignment 2: normalisation")
+    scan = client.post("/api/organize/scan?wait=true").json()
+    assert scan["error"] is None and scan["pending"] == 1
+
+    health = client.get("/api/health").json()
+    assert (health["llm_provider"], health["llm_model"]) == ("none", None)
+    assert "GEMINI_API_KEY" in health["llm_problem"]
+    info = client.get("/api/diagnostics").json()
+    assert info["ai"]["provider"] == "none" and "GEMINI_API_KEY" in info["report"]
+    check = client.post("/api/diagnostics/check-ai").json()
+    assert check["ok"] is False and "GEMINI_API_KEY" in check["message"]
 
 
 def test_health_says_how_to_install_ocr_and_which_port(client, settings):

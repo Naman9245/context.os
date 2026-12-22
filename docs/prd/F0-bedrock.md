@@ -165,9 +165,8 @@ than 90 days trimmed at start; APScheduler dropped from the `reminders` extra.
       other pages still work (`e2e/flows.spec.ts`, "a part that fails").
 - [x] A test that makes a route raise gets `{detail, error_id}`, and the log
       holds the trace under that id (`tests/test_bedrock.py`).
-- [ ] CI runs every suite on Windows and Linux and is green
-      (`.github/workflows/ci.yml` is written; it first runs on GitHub with the
-      first push of this branch).
+- [x] CI runs every suite on Windows and Linux and is green
+      (`.github/workflows/ci.yml`; every push to `main` and to a pull request).
 - [x] The end-to-end suite passes in both modes at both widths with no console
       errors (32 of 32, 1 December 2026).
 - [x] The big fixture meets every number in the quality bar (measured below).

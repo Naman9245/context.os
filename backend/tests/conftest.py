@@ -3,7 +3,9 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from contextos import db, llm
+from contextos.agent import apps
 from contextos.config import Settings, set_settings
+from contextos.ingest import winocr
 from contextos.main import create_app
 
 
@@ -29,6 +31,19 @@ def settings(tmp_path):
     yield s
     set_settings(None)
     llm.set_llm(None)
+
+
+@pytest.fixture(autouse=True)
+def no_real_apps(monkeypatch):
+    """Tests never see what is installed on this laptop."""
+    monkeypatch.setattr(apps, "_start_menu", dict)
+    monkeypatch.setattr(apps, "_in_store", lambda app_id: False)
+
+
+@pytest.fixture(autouse=True)
+def no_windows_reader(monkeypatch):
+    """Windows' own scan reader is a separate program: only its own test starts it."""
+    monkeypatch.setattr(winocr.reader, "available", lambda: False)
 
 
 @pytest.fixture

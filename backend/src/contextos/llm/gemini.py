@@ -62,8 +62,9 @@ class GeminiProvider(LLMProvider):
         self.thinking_level = thinking_level or None
         self._no_thinking: set[str] = set()  # models that rejected the setting
 
-    def _body(self, model: str, system: str, prompt: str, json_mode: bool) -> dict:
-        config: dict = {"temperature": 0.2}
+    def _body(self, model: str, system: str, prompt: str, json_mode: bool,
+              temperature: float) -> dict:
+        config: dict = {"temperature": temperature}
         if json_mode:
             config["responseMimeType"] = "application/json"
         if self.thinking_level and model not in self._no_thinking:
@@ -76,16 +77,21 @@ class GeminiProvider(LLMProvider):
             body["systemInstruction"] = {"parts": [{"text": system}]}
         return body
 
-    def _request(self, model: str, system: str, prompt: str, json_mode: bool) -> str:
-        body = self._body(model, system, prompt, json_mode)
+    def _request(self, model: str, system: str, prompt: str, json_mode: bool, *,
+                 temperature: float, timeout: float | None) -> str:
+        body = self._body(model, system, prompt, json_mode, temperature)
+        send = {"headers": self._headers,
+                "timeout": httpx.USE_CLIENT_DEFAULT if timeout is None else timeout}
         try:
-            r = self._client.post(API.format(model=model), headers=self._headers, json=body)
+            r = self._client.post(API.format(model=model), json=body, **send)
             if r.status_code == 400 and "thinking" in r.text.lower() and \
                     "thinkingConfig" in body["generationConfig"]:
                 # Older models do not take thinkingLevel: remember, and ask again without it.
                 self._no_thinking.add(model)
-                body = self._body(model, system, prompt, json_mode)
-                r = self._client.post(API.format(model=model), headers=self._headers, json=body)
+                body = self._body(model, system, prompt, json_mode, temperature)
+                r = self._client.post(API.format(model=model), json=body, **send)
+        except httpx.ReadTimeout as e:  # it took the question and never answered
+            raise TransientLLMError(f"{model}: no answer in time") from e
         except httpx.TransportError as e:
             raise TransientLLMError(f"network error: {e}", network=True) from e
 

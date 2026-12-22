@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loudness, pcm16ToFloat, wavFile } from './audio'
 import { megabytes } from './voiceApi'
 
@@ -47,5 +47,123 @@ describe('megabytes', () => {
     expect(megabytes(145_217_532)).toBe('145 MB')
     expect(megabytes(1_200_000_000)).toBe('1.2 GB')
     expect(megabytes(900)).toBe('1 KB')
+  })
+})
+
+type Handler = (e: { data: unknown }) => void
+type Fn = ReturnType<typeof vi.fn>
+
+/** Stand-ins for the browser's mic and audio: tests never record anything. */
+function fakeAudio() {
+  const made = { contexts: 0, modules: 0, nodes: 0, suspended: 0, closed: 0 }
+  const tracks: { stop: Fn; addEventListener: Fn; removeEventListener: Fn }[] = []
+  const sources: { connect: Fn; disconnect: Fn }[] = []
+  const ports: { take: number; say: (data: unknown) => void }[] = []
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('navigator', {
+    mediaDevices: {
+      getUserMedia: vi.fn(async () => {
+        const track = { stop: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() }
+        tracks.push(track)
+        return { getTracks: () => [track], getAudioTracks: () => [track] }
+      }),
+    },
+  })
+  vi.stubGlobal(
+    'AudioContext',
+    vi.fn(function () {
+      made.contexts++
+      return {
+        state: 'running',
+        destination: {},
+        audioWorklet: { addModule: vi.fn(async () => void made.modules++) },
+        createMediaStreamSource: () => {
+          const source = { connect: vi.fn(), disconnect: vi.fn() }
+          sources.push(source)
+          return source
+        },
+        resume: vi.fn(async () => {}),
+        suspend: vi.fn(async () => void made.suspended++),
+        close: vi.fn(async () => void made.closed++),
+      }
+    }),
+  )
+  vi.stubGlobal(
+    'AudioWorkletNode',
+    vi.fn(function () {
+      made.nodes++
+      const port = {
+        onmessage: null as Handler | null,
+        take: 0,
+        say: (data: unknown) => port.onmessage?.({ data }),
+        // The worklet: a take begins, or ends with its last piece and "flushed".
+        postMessage: (m: { take?: number; flush?: boolean }) => {
+          if (!m.flush) {
+            port.take = m.take ?? 0
+            return
+          }
+          port.say({ take: port.take, pcm: new Int16Array([5, 6]).subarray(0, 1) })
+          port.say({ take: port.take, flushed: true })
+        },
+      }
+      ports.push(port)
+      return { port, connect: vi.fn(), disconnect: vi.fn() }
+    }),
+  )
+  return { made, tracks, sources, ports }
+}
+
+describe('openMic', () => {
+  beforeEach(() => {
+    vi.resetModules() // a fresh recorder for each test
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('records every time through one audio context, and lets go of each recording', async () => {
+    const audio = fakeAudio()
+    const { openMic } = await import('./audio')
+    for (let i = 0; i < 3; i++) {
+      const heard: number[][] = []
+      const mic = await openMic((pcm) => heard.push(Array.from(pcm)))
+      await mic.stop()
+      expect(heard).toEqual([[5]]) // the last piece arrives before stop() settles, only its samples
+    }
+    // WebView2 never frees a context that has had a worklet node: there is one, resting.
+    expect(audio.made).toEqual({ contexts: 1, modules: 1, nodes: 1, suspended: 3, closed: 0 })
+    audio.tracks.forEach((track, i) => {
+      expect(track.stop).toHaveBeenCalled()
+      expect(track.removeEventListener).toHaveBeenCalledWith('ended', track.addEventListener.mock.calls[0][1])
+      expect(audio.sources[i].disconnect).toHaveBeenCalled()
+    })
+  })
+
+  it("never gives one recording's late audio to the next", async () => {
+    const audio = fakeAudio()
+    const { openMic } = await import('./audio')
+    const first = await openMic(() => {})
+    const firstTake = audio.ports[0].take
+    await first.stop()
+    const heard: number[][] = []
+    const second = await openMic((pcm) => heard.push(Array.from(pcm)))
+    audio.ports[0].say({ take: firstTake, pcm: new Int16Array([9]) }) // late, from the first
+    audio.ports[0].say({ take: audio.ports[0].take, pcm: new Int16Array([1]) })
+    await second.stop()
+    expect(heard).toEqual([[1], [5]])
+  })
+
+  it('records twice at once with two nodes, and rests only when both stop', async () => {
+    const audio = fakeAudio()
+    const { openMic } = await import('./audio')
+    const a = await openMic(() => {})
+    const b = await openMic(() => {})
+    expect(audio.made.nodes).toBe(2)
+    await a.stop()
+    expect(audio.made.suspended).toBe(0)
+    await b.stop()
+    expect(audio.made.suspended).toBe(1)
+    await (await openMic(() => {})).stop()
+    expect(audio.made).toMatchObject({ contexts: 1, nodes: 2, closed: 0 })
   })
 })

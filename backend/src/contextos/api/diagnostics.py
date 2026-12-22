@@ -42,11 +42,11 @@ def _start_of_today() -> datetime:
 
 def _ai(settings) -> dict:
     llm = get_llm()
-    model = {"gemini": settings.gemini_model, "groq": settings.groq_model}.get(
-        settings.llm_provider)
+    provider, model = settings.llm_in_use
     return {
-        "provider": settings.llm_provider,
+        "provider": provider,
         "model": model,
+        "problem": settings.llm_problem,
         "models": llm.status() if llm else [],
         "quota": llm.quota if llm else {},
         "last_answer": llm.last_answer if llm else None,
@@ -91,7 +91,8 @@ def report(info: dict) -> str:
         f"System {info['system']}, Python {info['python']}, port {info['port']}",
         f"Up since {_when(info['started_at'])}",
         "",
-        f"AI: {ai['provider']}" + (f" ({ai['model']})" if ai["model"] else ""),
+        f"AI: {ai['provider']}" + (f" ({ai['model']})" if ai["model"] else "")
+        + (f". {ai['problem']}" if ai["problem"] else ""),
     ]
     for m in ai["models"]:
         wait = f", {m['seconds_left']} s left" if m["seconds_left"] else ""
@@ -163,8 +164,8 @@ def check_ai() -> dict:
     """Ask the AI for one word, skipping the cache. Spends one request of quota."""
     llm = get_llm()
     if llm is None:
-        return {"ok": False, "ms": None,
-                "message": "The AI is off (LLM_PROVIDER=none): Kubo uses rules only."}
+        why = get_settings().llm_problem or "LLM_PROVIDER in backend/.env is none."
+        return {"ok": False, "ms": None, "message": f"The AI is off: Kubo uses rules only. {why}"}
     start = time.perf_counter()
     try:
         llm.ping()

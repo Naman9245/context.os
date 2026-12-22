@@ -1,22 +1,22 @@
 # Kubo: the PRDs, phase by phase
 
-Written on 30 November 2026. One PRD for each phase of the foundation-first
-plan: what the phase must do for the student, the numbers it must hit, and the
-checks that prove it, written before the code. [PLAN.md](../PLAN.md) keeps the
-feature roadmap, [ASSISTANT.md](../ASSISTANT.md) the technical design of the
-hands-free assistant, [KUBO.md](../KUBO.md) and [DESIGN.md](../DESIGN.md) the
-look. Where they disagree about order, these PRDs win.
+Written on 30 November 2026, brought up to date on 22 December 2026. One PRD for
+each phase of the foundation-first plan: what the phase must do for the student,
+the numbers it must hit, and the checks that prove it, written before the code.
+[PLAN.md](../PLAN.md) says what is left and in which order,
+[ASSISTANT.md](../ASSISTANT.md) holds the technical design of the hands-free
+assistant, [KUBO.md](../KUBO.md) and [DESIGN.md](../DESIGN.md) the look.
 
-| Phase | PRD | The student gets |
-|---|---|---|
-| F0 | [Bedrock](F0-bedrock.md) | an app that does not crash or lag, and tests that prove it (built 1 December 2026; CI runs on the first push) |
-| F1 | [Voice and ears](F1-voice.md) | a voice that sounds like a person, and ears that understand Hinglish |
-| F2 | [Talk from anywhere](F2-anywhere.md) | press a key in any app and talk; no window needed |
-| F3 | [Conversation](F3-conversation.md) | talking to Kubo feels natural: short, warm, in your language |
-| F4 | [The agent brain](F4-agent.md) | Kubo plans and does multi-step work, checks it, and asks before risky steps |
-| F5 | [Learning loop](F5-learning.md) | Kubo gets better from use; "Hey Kubo"; instant commands without the internet |
-| F6 | [Hands](F6-hands.md) | Kubo works Chrome, PDFs, WhatsApp, apps and every kind of file |
-| F7 | [Ship it](F7-ship.md) | any student installs it in minutes on an ordinary laptop |
+| Phase | PRD | The student gets | State |
+|---|---|---|---|
+| F0 | [Bedrock](F0-bedrock.md) | an app that does not crash or lag, and tests that prove it | done 1 December 2026 |
+| F1 | [Voice and ears](F1-voice.md) | a voice that sounds like a person, and ears that understand Hinglish | built 16 December; parked until your recordings |
+| F2 | [Talk from anywhere](F2-anywhere.md) | press a key in any app and talk; no window needed | built 17 December; waits for your try in real apps |
+| F3 | [Conversation](F3-conversation.md) | talking to Kubo feels natural: short, warm, in your language | language, tone and small talk done early (22 December); the rest is left |
+| F4 | [The agent brain](F4-agent.md) | Kubo plans and does multi-step work, checks it, and asks before risky steps | left |
+| F5 | [Learning loop](F5-learning.md) | Kubo gets better from use; "Hey Kubo"; instant commands without the internet | the file sorter done early (22 December); the rest is left |
+| F6 | [Hands](F6-hands.md) | Kubo works Chrome, PDFs, WhatsApp, apps and every kind of file | left |
+| F7 | [Ship it](F7-ship.md) | any student installs it in minutes on an ordinary laptop | left |
 
 ## 1. The goal
 
@@ -54,9 +54,17 @@ them we choose and tune; two of them we train.
 | Silero VAD | knows when you stopped talking | laptop | no | F1 |
 | Kokoro, Piper or an online voice | Kubo's voice | laptop or online | no: chosen by your ears, pronunciations tuned | F1 |
 | A frontier model (Gemini, Claude) | understands, plans and decides | online | no: steered by instructions, examples and tests | F3, F4 |
+| Kubo's sorter (not a neural network: it weighs words, codes, names and folders) | puts every file in its folder, and says why | laptop | **yes**, on your syllabus, your folders and your corrections | built, 22 December 2026 |
 | Kubo's command model | everyday commands in Hinglish, instantly, offline | laptop | **yes**, on your real commands | F5 |
 | "Hey Kubo" | hears its name | laptop | **yes**, on synthetic speech and your recordings | F5 |
 | Embeddings | search your notes by meaning | laptop | no | PLAN.md phase 06 |
+
+The sorter shows what "trained by us" can do. A small model that learns from one
+student's own files beats a big one that has never seen them: on one student's
+81 study files it is right about every one, takes seconds, costs nothing, and
+sends nothing away ([PLAN.md section 2](../PLAN.md#2-what-is-built)). What it
+cannot do is answer questions from inside the files. That is not a matter of
+training but of looking things up: PLAN.md's phase 06, next in line.
 
 And Kubo learns from use: from F0 on, every command and its outcome is kept on
 the laptop; F5 turns every miss into a test and every correction into training
@@ -89,8 +97,10 @@ AI quotas. A shared cloud service, if one is ever wanted, needs its own PRD.
 
 ```mermaid
 flowchart LR
-  F0["F0 Bedrock"] --> F1["F1 Voice and ears"]
-  F1 --> F2["F2 Talk from anywhere"]
+  F0["F0 Bedrock ✓"] --> F1["F1 Voice and ears ✓"]
+  F1 --> F2["F2 Talk from anywhere ✓"]
+  F0 --> S["The sorter ✓"]
+  S --> P06["06 Ask your notes"]
   F1 --> F3["F3 Conversation"]
   F3 --> F4["F4 Agent brain"]
   F2 --> F5["F5 Learning loop"]
@@ -99,23 +109,15 @@ flowchart LR
   F2 --> F7["F7 Ship it"]
 ```
 
-| Order | Phase | Size | Needs |
-|---|---|---|---|
-| 1 | F0 Bedrock | S to M | |
-| 2 | F1 Voice and ears | M | F0 |
-| 3 | F2 Talk from anywhere | L | F1 |
-| 4 | F3 Conversation | M | F1; can overlap F2 |
-| 5 | F4 The agent brain | L | F3 |
-| 6 | F6 Hands, first part (Chrome control) | M | F4 (can start after F2: it is small and makes voice useful) |
-| 7 | F5 Learning loop | M to L | F2 and F4, and a few weeks of real use |
-| 8 | F6 Hands, the other parts | L | F4 |
-| 9 | F7 Ship it | M to L | F2; best after F4 |
+F0, F1, F2 and the sorter are built. The order of what is left, with PLAN.md's
+feature phases in it, is in [PLAN.md section 3](../PLAN.md#3-what-is-left-in-order):
+06 search and ask your notes, F3, F4, the first two parts of F6, 04 weekly
+progress, 07 exam mode, F5, 08 more inboxes with the rest of F6, and F7.
 
-Sizes as in PLAN.md: S is a day or two, M about a week, L several weeks of
-part-time work. Together that is roughly four to six months; an estimate, not a
-promise. After the foundation, PLAN.md's feature phases continue on top of it:
-04 weekly progress, 06 search and ask your notes, 07 exam mode and 08 more
-inboxes. Each gets a PRD here when it starts.
+Until 22 December 2026 the feature phases waited for the whole foundation. Search
+over the notes moved to the front because it is the main thing asked for ("Kubo
+should know my documents") and needs nothing that F3 to F7 build. PLAN.md section
+13 asks you to confirm it. Each feature phase gets a PRD here when it starts.
 
 ## 5. Where today's plans went
 
@@ -131,7 +133,8 @@ Nothing planned before is dropped; it is regrouped.
 | ASSISTANT.md V7 smarter brain | F4 |
 | ASSISTANT.md V8 live mode | F3, as an option |
 | ASSISTANT.md V1, V2, V4, V5, V6 and V9 | F6, in that order of parts |
-| PLAN.md 04, 06, 07, 08 | after the foundation |
+| PLAN.md 06 | first of what is left (22 December 2026) |
+| PLAN.md 04, 07, 08 | after F4 |
 
 ## 6. Decisions for you
 
@@ -146,15 +149,17 @@ phases; each has a recommendation.
    other as a setting.*
 3. **The key** (F2): plain Space cannot call Kubo from every app, because it
    types spaces. Hold Right Ctrl and talk (like a walkie-talkie), or another
-   key? *Recommended: hold Right Ctrl, changeable in Settings.*
+   key? *Decided 17 December 2026: hold Space for 2 seconds, changeable in
+   Settings. A shorter press still types its space, and Space with another key
+   or a click goes straight through, so typing and shortcuts are unchanged.*
 4. **The desktop shell** (F2): Tauri 2 (small, uses Windows' own browser engine,
-   needs the Rust toolchain to build) or a Python-only shell? *Recommended:
-   Tauri 2.*
+   needs the Rust toolchain to build) or a Python-only shell? *Decided 17
+   December 2026: Tauri 2.*
 5. **Your recordings** (F1, F5): may Kubo record about 40 of your commands,
    kept on this laptop, to test and later train on? *Needed for F1's
    measurements.*
-6. **Weekly progress** (PLAN.md 04): after the foundation, as above, or
-   before it? *Recommended: after F4, so it is built on the agent and voice.*
+6. **Weekly progress** (PLAN.md 04): *recommended: after F4, so it is built on the
+   agent and voice.* The whole order is question 1 in PLAN.md section 13.
 7. ASSISTANT.md section 11 (WhatsApp sending, auto-sort categories, folder
    names) still applies to F6.
 8. **The agent's engine** (F4): our own loop, PydanticAI, LangGraph, or

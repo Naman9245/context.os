@@ -8,7 +8,7 @@ from sqlmodel import select
 from contextos.ingest import extract as extract_mod
 from contextos.ingest.extract import extract
 from contextos.ingest.mover import apply_plan, undo_batch
-from contextos.ingest.ocr import ocr_available
+from contextos.ingest.ocr import tesseract_cmd
 from contextos.ingest.planner import avoid_collision, safe_component, target_path
 from contextos.ingest.scanner import walk
 from contextos.models import ActivityEvent, DocStatus, DocType, Document, MoveLog
@@ -38,6 +38,18 @@ def test_scanner_never_looks_inside_the_library(tmp_path):
     make_pdf(inbox / "new.pdf", "x")
     make_pdf(library / "Sem 5" / "old.pdf", "x")
     assert [f.path.name for f in walk([inbox], exclude=[library], max_depth=5)] == ["new.pdf"]
+
+
+def test_scanner_leaves_the_pictures_of_a_program_alone(tmp_path):
+    """A code project's report is a document; its icons are part of the program."""
+    app = tmp_path / "in" / "hostel-app"
+    make_pdf(app / "report.pdf", "x")
+    (app / "package.json").write_text("{}")
+    for picture in (app / "logo.png", app / "public" / "icon.png", tmp_path / "in" / "notes.png"):
+        picture.parent.mkdir(exist_ok=True)
+        picture.write_bytes(b"x")
+    names = sorted(f.path.name for f in walk([tmp_path / "in"], exclude=[], max_depth=3))
+    assert names == ["notes.png", "report.pdf"]
 
 
 def test_scanner_depth_limit(tmp_path):
@@ -71,7 +83,7 @@ def test_scanned_pdf_without_tesseract_is_flagged(tmp_path, monkeypatch):
     assert out.method == "ocr_unavailable"
 
 
-@pytest.mark.skipif(not ocr_available(), reason="tesseract is not installed")
+@pytest.mark.skipif(tesseract_cmd("") is None, reason="tesseract is not installed")
 def test_scanned_pdf_is_read_with_ocr(tmp_path):
     p = make_scanned_pdf(tmp_path / "IMG_20261014_scan.pdf",
                          "Operating Systems (BCS303)\nLab Record - Experiment 4")
@@ -97,9 +109,18 @@ def test_target_path_layout(tmp_path):
 
 
 def test_target_path_defaults(tmp_path):
-    p = target_path(tmp_path, semester=None, subject=None, doc_type=DocType.notice,
-                    title=None, suffix=".pdf", fallback_title="circular_12")
-    assert p == tmp_path / "General" / "Unsorted" / "Notices" / "circular_12.pdf"
+    p = target_path(tmp_path, semester=None, subject=None, doc_type=DocType.notes,
+                    title=None, suffix=".pdf", fallback_title="week_12")
+    assert p == tmp_path / "General" / "Unsorted" / "Notes" / "week_12.pdf"
+
+
+@pytest.mark.parametrize("kind, folder", [
+    (DocType.notice, "Notices"), (DocType.syllabus, "Syllabus"),
+    (DocType.research, "Research Papers")])
+def test_kinds_that_belong_to_no_subject_are_not_unsorted(tmp_path, kind, folder):
+    p = target_path(tmp_path, semester="Sem 4", subject=None, doc_type=kind,
+                    title="Circular 12", suffix=".pdf", fallback_title="x")
+    assert p == tmp_path / "Sem 4" / folder / "Circular 12.pdf"
 
 
 @pytest.mark.parametrize("evil", ["../../etc", "a/b", "..", "C:\\Windows", "CON", "  ..  "])

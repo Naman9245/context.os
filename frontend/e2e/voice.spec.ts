@@ -75,7 +75,8 @@ test('Voice lab: record a command, run the bake-off, copy the results, delete th
   const ears = page.getByRole('table', { name: 'Ears' })
   await expect(ears.getByRole('rowheader', { name: 'Test ears' })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('table', { name: 'Voices' }).getByRole('rowheader', { name: 'Test voice' })).toBeVisible()
-  await expect(page.getByText('open spotify')).toBeVisible() // what the test ears heard, under the clip
+  // What the test ears heard, under the clip (the sidebar's Recent may list it too).
+  await expect(page.getByRole('main').getByText('open spotify')).toBeVisible()
   await expectHealthy(page)
 
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
